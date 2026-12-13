@@ -1,10 +1,10 @@
 # Mise en ligne (sans Docker)
 
-Un seul serveur Linux (Ubuntu 24.04, 2 Go de RAM suffisent pour commencer) avec :
+Un seul serveur Linux (Ubuntu 26.04, 2 Go de RAM suffisent pour commencer) avec :
 
 | Composant | Rôle |
 |---|---|
-| PostgreSQL 16 + PostGIS | base de données |
+| PostgreSQL 18 + PostGIS | base de données |
 | gunicorn (service systemd `graillemap`) | API Django, admin, site public, fichiers statiques (WhiteNoise) |
 | Caddy | HTTPS automatique (Let's Encrypt), photos envoyées, backoffice React, proxy vers gunicorn |
 
@@ -16,12 +16,15 @@ photos dans `/srv/graillemap/media`, build du backoffice dans `/srv/graillemap/b
 
 ```bash
 sudo apt update
-sudo apt install -y git python3-venv postgresql postgresql-16-postgis-3 gdal-bin rsync
+sudo apt install -y git python3-venv postgresql postgresql-18-postgis-3 gdal-bin rsync
 ```
 
 `gdal-bin` installe les bibliothèques GDAL, GEOS et PROJ dont Django a besoin pour PostGIS.
+Il faut GDAL 3.9 au moins : avec une version plus ancienne, GDAL ne sait pas bloquer l'accès aux fichiers
+et au réseau, et `check --deploy` refuse la mise en ligne (avertissement `gis.W001`). Ubuntu 24.04 n'a que
+GDAL 3.8, d'où Ubuntu 26.04 (GDAL 3.12).
 
-Node.js 22 (pour construire le backoffice ; la version d'Ubuntu est trop ancienne pour Vite) :
+Node.js 22 ou plus récent (pour construire le backoffice) :
 suivre https://nodejs.org/fr/download (paquet NodeSource ou `nvm`).
 Autre possibilité : construire le backoffice sur une autre machine et copier `backoffice/dist/`.
 

@@ -26,7 +26,7 @@ Documentation :
 - Python 3.12+
 - PostgreSQL 16+ avec PostGIS 3, installés sur la machine (pas de Docker)
   - Windows : installateur PostgreSQL d'EDB, puis PostGIS avec Stack Builder (fourni avec l'installateur)
-  - Linux : `sudo apt install postgresql postgresql-16-postgis-3 gdal-bin`
+  - Linux (Ubuntu 26.04) : `sudo apt install postgresql postgresql-18-postgis-3 gdal-bin`
 - Node.js 22 (20.19 au minimum, pour Vite)
 - Flutter 3.x
 

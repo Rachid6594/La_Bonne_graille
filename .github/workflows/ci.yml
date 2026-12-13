@@ -1,5 +1,7 @@
 # Tests du backend (PostgreSQL + PostGIS installés sur la machine, sans Docker),
 # lint et build du backoffice. L'appli mobile a sa propre vérification (flutter analyze / test).
+# Ubuntu 26.04, comme le serveur : check --deploy exige GDAL 3.9 au moins (gis.W001),
+# Ubuntu 24.04 n'a que GDAL 3.8.
 name: CI
 
 on:
@@ -12,7 +14,7 @@ permissions:
 
 jobs:
   backend:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: backend
@@ -58,7 +60,7 @@ jobs:
             python manage.py check --deploy --fail-level WARNING
 
   backoffice:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: backoffice
