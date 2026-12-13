@@ -4,6 +4,7 @@ import type { PlaceStatus, ReportStatus, ReviewStatus, Role } from '@/lib/types'
 export const PLACE_STATUS: Record<PlaceStatus, { label: string; tone: Tone }> = {
   PENDING: { label: 'En attente', tone: 'pending' },
   PUBLISHED: { label: 'Publié', tone: 'success' },
+  HIDDEN: { label: 'Masqué', tone: 'danger' },
   REJECTED: { label: 'Rejeté', tone: 'danger' },
   CLOSED: { label: 'Fermé', tone: 'neutral' },
 }
@@ -22,6 +23,11 @@ export const REPORT_STATUS: Record<ReportStatus, { label: string; tone: Tone }> 
 export const ROLE_LABEL: Record<Role, string> = {
   USER: 'Utilisateur',
   ADMIN: 'Administrateur',
+}
+
+// « 1 lieu sélectionné », « 3 lieux sélectionnés ».
+export function countLabel(count: number, one: string, many: string): string {
+  return `${count} ${count > 1 ? many : one}`
 }
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })

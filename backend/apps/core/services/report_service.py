@@ -9,7 +9,8 @@ from apps.core.services.review_service import ReviewService
 class ReportService:
     """Signalements des utilisateurs et leur traitement par un admin."""
 
-    RESOLVE_ACTIONS = ('none', 'hide_review', 'close_place')
+    RESOLVE_ACTIONS = ('none', 'hide_review', 'hide_place', 'close_place')
+    PLACE_ACTIONS = {'hide_place': Place.Status.HIDDEN, 'close_place': Place.Status.CLOSED}
 
     def __init__(
         self,
@@ -35,6 +36,10 @@ class ReportService:
     def admin_search(self, **filters):
         return self.repository.admin_search(**filters)
 
+    def list_for_review(self, review):
+        """Tous les signalements d'un avis, ouverts ou non, du plus récent au plus ancien."""
+        return self.repository.for_review(review)
+
     def get(self, pk):
         return self.repository.get_with_target(pk)
 
@@ -46,10 +51,10 @@ class ReportService:
             if report.review is None:
                 raise DomainError("Ce signalement ne vise pas un avis.", field='action')
             self.reviews.hide_reviews([report.review])  # passe aussi les autres signalements de l'avis en RESOLVED
-        elif action == 'close_place':
+        elif action in self.PLACE_ACTIONS:
             if report.review is not None:
                 raise DomainError('Ce signalement vise un avis, pas un lieu.', field='action')
-            self.places.set_status([report.place_id], Place.Status.CLOSED)
+            self.places.set_status([report.place_id], self.PLACE_ACTIONS[action])
             self.repository.resolve_open_for_place(report.place)
         elif action != 'none':
             raise DomainError('Action inconnue.', field='action')
@@ -58,6 +63,13 @@ class ReportService:
     def reject_open(self, reports) -> int:
         """Rejette les signalements encore ouverts parmi `reports` (action de l'admin Django)."""
         return self.repository.reject_open(reports)
+
+    def resolve_many(self, report_ids) -> int:
+        """Passe en traités les signalements encore ouverts, sans toucher à leur cible."""
+        return self.repository.resolve_open(self.repository.by_ids(report_ids))
+
+    def reject_many(self, report_ids) -> int:
+        return self.repository.reject_open(self.repository.by_ids(report_ids))
 
     def reject(self, report: Report) -> Report:
         self._ensure_open(report)

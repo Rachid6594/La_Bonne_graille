@@ -11,6 +11,7 @@ import { CategoriesPage } from '@/pages/categories'
 import { DashboardPage } from '@/pages/dashboard'
 import { LoginPage } from '@/pages/login'
 import { PlaceDetailPage } from '@/pages/place-detail'
+import { ReviewDetailPage } from '@/pages/review-detail'
 import { PlacesPage } from '@/pages/places'
 import { ReportsPage } from '@/pages/reports'
 import { ReviewsPage } from '@/pages/reviews'
@@ -58,6 +59,7 @@ export default function App() {
                 <Route path="lieux" element={<PlacesPage />} />
                 <Route path="lieux/:id" element={<PlaceDetailPage />} />
                 <Route path="avis" element={<ReviewsPage />} />
+                <Route path="avis/:id" element={<ReviewDetailPage />} />
                 <Route path="signalements" element={<ReportsPage />} />
                 <Route path="categories" element={<CategoriesPage />} />
                 <Route path="utilisateurs" element={<UsersPage />} />

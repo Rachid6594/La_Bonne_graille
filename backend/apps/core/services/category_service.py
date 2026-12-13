@@ -71,6 +71,20 @@ class CategoryService:
             category.save(update_fields=['icon_file'])
         return category
 
+    def set_active(self, category_ids, is_active: bool) -> int:
+        return self.repository.set_active(category_ids, is_active)
+
+    def delete_unused(self, category_ids) -> tuple[int, list[str]]:
+        """Supprime celles qu'aucun lieu n'utilise ; renvoie leur nombre et le nom des catégories gardées."""
+        deleted, kept = 0, []
+        for category in self.repository.by_ids(category_ids):
+            if self.repository.is_used(category):
+                kept.append(category.name)
+            else:
+                self.repository.delete(category)
+                deleted += 1
+        return deleted, kept
+
     def delete(self, category) -> None:
         # PlaceCategory.category est en PROTECT : on prévient plutôt que de laisser l'erreur SQL remonter.
         if self.repository.is_used(category):

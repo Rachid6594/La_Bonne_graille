@@ -6,14 +6,17 @@ import { toast } from 'sonner'
 import { CategoryIcon } from '@/components/category-icon'
 import { ConfirmButton } from '@/components/confirm-button'
 import { EmptyRow, PageHeader } from '@/components/page-header'
-import { StatusBadge } from '@/components/status-badge'
+import { SelectionBar } from '@/components/selection-bar'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError, api } from '@/lib/api'
+import { countLabel } from '@/lib/labels'
+import { useSelection } from '@/lib/selection'
 import type { AdminCategory, LibraryIcon } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -147,7 +150,7 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
           </div>
           <div className="flex items-center gap-2 pt-6">
             <Switch id="cat-active" checked={draft.is_active} onCheckedChange={(checked) => set('is_active', checked)} />
-            <Label htmlFor="cat-active">Active (proposée dans l'appli)</Label>
+            <Label htmlFor="cat-active">Visible dans l'appli et sur le site</Label>
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label>Icône sur la carte</Label>
@@ -201,6 +204,46 @@ export function CategoriesPage() {
     queryKey: ['categories'],
     queryFn: () => api.get<AdminCategory[]>('/api/admin/categories/'),
   })
+  const selection = useSelection(categories)
+
+  const setVisibility = useMutation({
+    mutationFn: (is_active: boolean) =>
+      api.post<{ updated: number }>('/api/admin/categories/visibility/', { ids: selection.ids, is_active }),
+    onSuccess: (result, is_active) => {
+      toast.success(
+        is_active
+          ? `${countLabel(result.updated, 'catégorie visible', 'catégories visibles')}.`
+          : `${countLabel(result.updated, 'catégorie masquée', 'catégories masquées')}.`,
+      )
+      selection.clear()
+      void queryClient.invalidateQueries({ queryKey: ['categories'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+
+  const removeMany = useMutation({
+    mutationFn: () => api.post<{ deleted: number; kept: string[] }>('/api/admin/categories/delete/', { ids: selection.ids }),
+    onSuccess: (result) => {
+      if (result.deleted) toast.success(`${countLabel(result.deleted, 'catégorie supprimée', 'catégories supprimées')}.`)
+      if (result.kept.length) {
+        toast.warning(`Gardées car des lieux les utilisent : ${result.kept.join(', ')}. Masque-les plutôt.`)
+      }
+      selection.clear()
+      void queryClient.invalidateQueries({ queryKey: ['categories'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+  const busy = setVisibility.isPending || removeMany.isPending
+
+  const toggle = useMutation({
+    mutationFn: ({ id, is_active }: { id: string; is_active: boolean }) =>
+      api.patch<AdminCategory>(`/api/admin/categories/${id}/`, { is_active }),
+    onSuccess: (category) => {
+      toast.success(category.is_active ? `« ${category.name} » est de nouveau visible.` : `« ${category.name} » est masquée.`)
+      void queryClient.invalidateQueries({ queryKey: ['categories'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
 
   const remove = useMutation({
     mutationFn: (id: string) => api.delete(`/api/admin/categories/${id}/`),
@@ -213,7 +256,10 @@ export function CategoriesPage() {
 
   return (
     <>
-      <PageHeader title="Catégories" description="L'icône et la couleur de la catégorie principale d'un lieu forment sa pastille sur la carte.">
+      <PageHeader
+        title="Catégories"
+        description="L'icône et la couleur de la catégorie principale d'un lieu forment sa pastille sur la carte. Une catégorie masquée disparaît de l'appli et du site, ses lieux restent sur la carte."
+      >
         <Button onClick={() => setCreating(true)}>
           <PlusIcon /> Nouvelle catégorie
         </Button>
@@ -222,27 +268,49 @@ export function CategoriesPage() {
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-8">
+              <Checkbox aria-label="Tout sélectionner" {...selection.all} />
+            </TableHead>
             <TableHead>Icône</TableHead>
             <TableHead>Nom</TableHead>
             <TableHead>Identifiant</TableHead>
             <TableHead className="text-right">Lieux publiés</TableHead>
             <TableHead className="text-right">Ordre</TableHead>
-            <TableHead>État</TableHead>
+            <TableHead>Visible</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {categories.map((category) => (
-            <TableRow key={category.id}>
+            <TableRow
+              key={category.id}
+              data-state={selection.has(category.id) ? 'selected' : undefined}
+              className={cn(!category.is_active && 'text-muted-foreground')}
+            >
               <TableCell>
-                <CategoryIcon url={category.icon_url} color={category.color} />
+                <Checkbox
+                  aria-label={`Sélectionner ${category.name}`}
+                  checked={selection.has(category.id)}
+                  onCheckedChange={(checked) => selection.toggle(category.id, checked)}
+                />
+              </TableCell>
+              <TableCell>
+                <CategoryIcon url={category.icon_url} color={category.color} className={cn(!category.is_active && 'opacity-50 grayscale')} />
               </TableCell>
               <TableCell className="font-medium">{category.name}</TableCell>
               <TableCell className="text-muted-foreground">{category.slug}</TableCell>
               <TableCell className="text-right tabular-nums">{category.place_count}</TableCell>
               <TableCell className="text-right tabular-nums">{category.display_order}</TableCell>
               <TableCell>
-                <StatusBadge tone={category.is_active ? 'success' : 'neutral'} label={category.is_active ? 'Active' : 'Inactive'} />
+                <label className="inline-flex items-center gap-2">
+                  <Switch
+                    checked={category.is_active}
+                    disabled={toggle.isPending}
+                    onCheckedChange={(checked) => toggle.mutate({ id: category.id, is_active: checked })}
+                    aria-label={`Afficher « ${category.name} » dans l'appli et sur le site`}
+                  />
+                  <span className="text-sm">{category.is_active ? 'Oui' : 'Masquée'}</span>
+                </label>
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-1">
@@ -262,9 +330,29 @@ export function CategoriesPage() {
               </TableCell>
             </TableRow>
           ))}
-          {!isLoading && categories.length === 0 && <EmptyRow colSpan={7}>Aucune catégorie. Crée la première.</EmptyRow>}
+          {!isLoading && categories.length === 0 && <EmptyRow colSpan={8}>Aucune catégorie. Crée la première.</EmptyRow>}
         </TableBody>
       </Table>
+      {selection.count > 0 && (
+        <SelectionBar label={countLabel(selection.count, 'catégorie sélectionnée', 'catégories sélectionnées')} onClear={selection.clear}>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setVisibility.mutate(true)}>
+            Afficher
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setVisibility.mutate(false)}>
+            Masquer
+          </Button>
+          <ConfirmButton
+            variant="destructive"
+            disabled={busy}
+            title={`Supprimer ${countLabel(selection.count, 'catégorie', 'catégories')} ?`}
+            description="Celles qu'un lieu utilise encore seront gardées : masque-les plutôt."
+            confirmLabel="Supprimer"
+            onConfirm={() => removeMany.mutate()}
+          >
+            Supprimer
+          </ConfirmButton>
+        </SelectionBar>
+      )}
 
       {(creating || editing) && (
         <CategoryDialog

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { ConfirmButton } from '@/components/confirm-button'
 import { CategoryIcon } from '@/components/category-icon'
+import { ModerationBar } from '@/components/moderation-bar'
 import { NativeSelect } from '@/components/native-select'
 import { PageHeader } from '@/components/page-header'
 import { StatusBadge } from '@/components/status-badge'
@@ -54,6 +55,39 @@ function toForm(place: AdminPlace): Form {
   }
 }
 
+function toPayload(values: Form) {
+  return {
+    ...values,
+    price_level: values.price_level ? Number(values.price_level) : null,
+    latitude: Number(values.latitude),
+    longitude: Number(values.longitude),
+  }
+}
+
+type Decision = { status: PlaceStatus; label: string; done: string; primary?: boolean }
+
+const PUBLISH: Decision = { status: 'PUBLISHED', label: 'Publier', done: 'Lieu publié.', primary: true }
+const REPUBLISH: Decision = { status: 'PUBLISHED', label: 'Republier', done: 'Lieu republié.', primary: true }
+
+// Ce que le statut veut dire pour les utilisateurs, et les décisions proposées. Le menu Statut du formulaire
+// reste là pour les autres cas.
+const MODERATION: Record<PlaceStatus, { text: string; decisions: Decision[] }> = {
+  PENDING: {
+    text: "Proposé depuis l'appli, pas encore sur la carte.",
+    decisions: [PUBLISH, { status: 'REJECTED', label: 'Rejeter', done: 'Lieu rejeté.' }],
+  },
+  PUBLISHED: {
+    text: "Visible sur la carte, sur le site et dans l'appli.",
+    decisions: [{ status: 'HIDDEN', label: 'Masquer', done: 'Lieu masqué.' }],
+  },
+  HIDDEN: {
+    text: "Retiré de la carte et de l'appli. La personne qui l'a proposé le voit encore dans ses lieux.",
+    decisions: [REPUBLISH],
+  },
+  REJECTED: { text: "Refusé à la validation, il n'apparaît pas sur la carte.", decisions: [PUBLISH] },
+  CLOSED: { text: "Le lieu n'existe plus, il n'apparaît pas sur la carte.", decisions: [REPUBLISH] },
+}
+
 const TEXT_FIELDS: { key: keyof Form; label: string }[] = [
   { key: 'name', label: 'Nom' },
   { key: 'city', label: 'Ville' },
@@ -95,23 +129,31 @@ function PlaceEditor({ place, categories }: { place: AdminPlace; categories: Adm
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
   }
 
+  function onSaveError(error: Error) {
+    if (error instanceof ApiError) setErrors(error)
+    toast.error(error.message)
+  }
+
   const save = useMutation({
-    mutationFn: (values: Form) =>
-      api.patch<AdminPlace>(`/api/admin/places/${id}/`, {
-        ...values,
-        price_level: values.price_level ? Number(values.price_level) : null,
-        latitude: Number(values.latitude),
-        longitude: Number(values.longitude),
-      }),
+    mutationFn: (values: Form) => api.patch<AdminPlace>(`/api/admin/places/${id}/`, toPayload(values)),
     onSuccess: (updated) => {
       setErrors(null)
       refresh(updated)
       toast.success('Lieu enregistré.')
     },
-    onError: (error) => {
-      if (error instanceof ApiError) setErrors(error)
-      toast.error(error.message)
+    onError: onSaveError,
+  })
+
+  // Une décision enregistre aussi les modifications en cours du formulaire.
+  const decide = useMutation({
+    mutationFn: (decision: Decision) =>
+      api.patch<AdminPlace>(`/api/admin/places/${id}/`, toPayload({ ...form, status: decision.status })),
+    onSuccess: (updated, decision) => {
+      setErrors(null)
+      refresh(updated)
+      toast.success(decision.done)
     },
+    onError: onSaveError,
   })
 
   const remove = useMutation({
@@ -149,6 +191,10 @@ function PlaceEditor({ place, categories }: { place: AdminPlace; categories: Adm
     save.mutate(form)
   }
 
+  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(place))
+  const busy = save.isPending || decide.isPending
+  const moderation = MODERATION[place.status]
+
   const osmUrl = `https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=18/${place.latitude}/${place.longitude}`
 
   return (
@@ -160,13 +206,12 @@ function PlaceEditor({ place, categories }: { place: AdminPlace; categories: Adm
         title={place.name}
         description={`Ajouté le ${formatDate(place.created_at)} par ${place.created_by?.pseudo ?? 'un admin ou un compte supprimé'}`}
       >
-        <StatusBadge {...PLACE_STATUS[place.status]} />
         {place.web_url && (
-          <Button variant="outline" size="sm" render={<a href={place.web_url} target="_blank" rel="noreferrer" />}>
+          <Button variant="outline" size="sm" nativeButton={false} render={<a href={place.web_url} target="_blank" rel="noreferrer" />}>
             Page publique <ExternalLinkIcon />
           </Button>
         )}
-        <Button variant="outline" size="sm" render={<a href={osmUrl} target="_blank" rel="noreferrer" />}>
+        <Button variant="outline" size="sm" nativeButton={false} render={<a href={osmUrl} target="_blank" rel="noreferrer" />}>
           Voir sur la carte <ExternalLinkIcon />
         </Button>
         <ConfirmButton
@@ -179,6 +224,23 @@ function PlaceEditor({ place, categories }: { place: AdminPlace; categories: Adm
           <Trash2Icon /> Supprimer
         </ConfirmButton>
       </PageHeader>
+
+      <ModerationBar
+        status={PLACE_STATUS[place.status]}
+        actions={moderation.decisions.map((decision) => (
+          <Button
+            key={decision.status}
+            size="sm"
+            variant={decision.primary ? 'default' : 'outline'}
+            disabled={busy}
+            onClick={() => decide.mutate(decision)}
+          >
+            {dirty ? `Enregistrer et ${decision.label.toLowerCase()}` : decision.label}
+          </Button>
+        ))}
+      >
+        {moderation.text}
+      </ModerationBar>
 
       <form onSubmit={submit} className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -237,7 +299,7 @@ function PlaceEditor({ place, categories }: { place: AdminPlace; categories: Adm
                 />
                 <CategoryIcon url={category.icon_url} color={category.color} className="size-6 border-2" />
                 <span>{category.name}</span>
-                {!category.is_active && <StatusBadge tone="neutral" label="inactive" />}
+                {!category.is_active && <StatusBadge tone="neutral" label="masquée" />}
               </label>
             ))}
             {errors?.field('category_slugs') && <p className="text-xs text-destructive">{errors.field('category_slugs')}</p>}
@@ -263,7 +325,7 @@ function PlaceEditor({ place, categories }: { place: AdminPlace; categories: Adm
           <Button type="button" variant="outline" onClick={() => setForm(toForm(place))}>
             Annuler les changements
           </Button>
-          <Button type="submit" disabled={save.isPending}>
+          <Button type="submit" disabled={busy}>
             {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
           </Button>
         </div>

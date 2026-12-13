@@ -40,3 +40,10 @@ class BaseRepository(ABC, Generic[ModelT]):
 
     def delete(self, instance: ModelT) -> None:
         instance.delete()
+
+    def by_ids(self, ids):
+        return self.model.objects.filter(pk__in=ids)
+
+    def delete_many(self, ids) -> int:
+        """Supprime d'un coup ; les signaux post_delete partent pour chaque objet, cascades comprises."""
+        return self.by_ids(ids).delete()[1].get(self.model._meta.label, 0)

@@ -59,11 +59,15 @@ class PlaceAdmin(GISModelAdmin):
     autocomplete_fields = ('created_by',)
     readonly_fields = ('created_at', 'updated_at')
     inlines = [PlaceCategoryInline, PlacePhotoInline]
-    actions = ['publish', 'reject']
+    actions = ['publish', 'hide', 'reject']
 
     @admin.action(description='Publier les lieux sélectionnés')
     def publish(self, request, queryset):
         queryset.update(status=Place.Status.PUBLISHED)
+
+    @admin.action(description='Masquer les lieux sélectionnés')
+    def hide(self, request, queryset):
+        queryset.update(status=Place.Status.HIDDEN)
 
     @admin.action(description='Rejeter les lieux sélectionnés')
     def reject(self, request, queryset):

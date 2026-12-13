@@ -14,10 +14,16 @@ class ReportRepository(BaseRepository[Report]):
             return queryset.filter(review=review).exists()
         return queryset.filter(place=place, review__isnull=True).exists()
 
+    def for_review(self, review):
+        return self.model.objects.filter(review=review).select_related('reporter').order_by('-created_at')
+
     def resolve_open_for_reviews(self, reviews) -> int:
         return self.model.objects.filter(
             review__in=[r.pk for r in reviews], status=Report.Status.OPEN,
         ).update(status=Report.Status.RESOLVED)
+
+    def resolve_open(self, reports) -> int:
+        return reports.filter(status=Report.Status.OPEN).update(status=Report.Status.RESOLVED)
 
     def reject_open(self, reports) -> int:
         return reports.filter(status=Report.Status.OPEN).update(status=Report.Status.REJECTED)

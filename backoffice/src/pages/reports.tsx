@@ -7,11 +7,14 @@ import { NativeSelect } from '@/components/native-select'
 import { EmptyRow, PageHeader } from '@/components/page-header'
 import { Pager } from '@/components/pager'
 import { Rating } from '@/components/rating'
+import { SelectionBar } from '@/components/selection-bar'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
-import { REPORT_STATUS, REVIEW_STATUS, formatDate, formatDay } from '@/lib/labels'
+import { REPORT_STATUS, REVIEW_STATUS, countLabel, formatDate, formatDay } from '@/lib/labels'
+import { useSelection } from '@/lib/selection'
 import type { AdminReport, Page, ResolveAction } from '@/lib/types'
 
 function Target({ report }: { report: AdminReport }) {
@@ -19,7 +22,10 @@ function Target({ report }: { report: AdminReport }) {
     return (
       <div className="flex max-w-md flex-col gap-1">
         <div className="text-xs text-muted-foreground">
-          Avis de {report.review.author.pseudo} sur{' '}
+          <Link to={`/avis/${report.review.id}`} className="font-medium text-foreground hover:underline">
+            Avis de {report.review.author.pseudo}
+          </Link>{' '}
+          sur{' '}
           {report.place ? (
             <Link to={`/lieux/${report.place.id}`} className="hover:underline">
               {report.place.name}
@@ -56,10 +62,14 @@ export function ReportsPage() {
     queryFn: () => api.get<Page<AdminReport>>('/api/admin/reports/', { status, target, page }),
     placeholderData: keepPreviousData,
   })
+  const rows = data?.results ?? []
+  // Seuls les signalements ouverts peuvent encore être traités ou rejetés.
+  const selection = useSelection(rows.filter((report) => report.status === 'OPEN'))
 
   const done = (message: string) => {
     toast.success(message)
-    for (const key of ['reports', 'reviews', 'places', 'dashboard']) {
+    selection.clear()
+    for (const key of ['reports', 'reviews', 'review', 'places', 'place', 'dashboard']) {
       void queryClient.invalidateQueries({ queryKey: [key] })
     }
   }
@@ -77,14 +87,25 @@ export function ReportsPage() {
     onError: (error) => toast.error(error.message),
   })
 
+  const bulk = useMutation({
+    mutationFn: (decision: 'resolve' | 'reject') =>
+      api.post<{ updated: number }>(`/api/admin/reports/${decision}/`, { ids: selection.ids }),
+    onSuccess: (result, decision) =>
+      done(
+        decision === 'resolve'
+          ? `${countLabel(result.updated, 'signalement traité', 'signalements traités')}.`
+          : `${countLabel(result.updated, 'signalement rejeté', 'signalements rejetés')}.`,
+      ),
+    onError: (error) => toast.error(error.message),
+  })
+
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(changes)) next.set(key, value)
     if (!('page' in changes)) next.delete('page')
     setParams(next)
+    selection.clear()
   }
-
-  const rows = data?.results ?? []
 
   return (
     <>
@@ -107,6 +128,9 @@ export function ReportsPage() {
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-8">
+              <Checkbox aria-label="Sélectionner tous les signalements ouverts" disabled={!rows.some((r) => r.status === 'OPEN')} {...selection.all} />
+            </TableHead>
             <TableHead>Motif</TableHead>
             <TableHead>Cible</TableHead>
             <TableHead>Statut</TableHead>
@@ -115,9 +139,18 @@ export function ReportsPage() {
         </TableHeader>
         <TableBody>
           {rows.map((report) => {
-            const busy = resolve.isPending || reject.isPending
+            const busy = resolve.isPending || reject.isPending || bulk.isPending
             return (
-              <TableRow key={report.id}>
+              <TableRow key={report.id} data-state={selection.has(report.id) ? 'selected' : undefined}>
+                <TableCell>
+                  {report.status === 'OPEN' && (
+                    <Checkbox
+                      aria-label={`Sélectionner le signalement : ${report.reason_label}`}
+                      checked={selection.has(report.id)}
+                      onCheckedChange={(checked) => selection.toggle(report.id, checked)}
+                    />
+                  )}
+                </TableCell>
                 <TableCell className="min-w-40 whitespace-normal">
                   <div className="font-medium">{report.reason_label}</div>
                   {report.details && <p className="text-sm">{report.details}</p>}
@@ -146,16 +179,28 @@ export function ReportsPage() {
                           Masquer l'avis
                         </ConfirmButton>
                       ) : (
-                        <ConfirmButton
-                          variant="destructive"
-                          disabled={busy}
-                          title="Marquer ce lieu comme fermé ?"
-                          description="Le lieu disparaîtra de la carte. Son statut pourra être changé depuis sa fiche."
-                          confirmLabel="Marquer fermé"
-                          onConfirm={() => resolve.mutate({ id: report.id, action: 'close_place' })}
-                        >
-                          Lieu fermé
-                        </ConfirmButton>
+                        <>
+                          <ConfirmButton
+                            variant="destructive"
+                            disabled={busy}
+                            title="Masquer ce lieu ?"
+                            description="Le lieu disparaîtra de la carte et de l'appli. Il pourra être republié depuis sa fiche."
+                            confirmLabel="Masquer le lieu"
+                            onConfirm={() => resolve.mutate({ id: report.id, action: 'hide_place' })}
+                          >
+                            Masquer le lieu
+                          </ConfirmButton>
+                          <ConfirmButton
+                            variant="destructive"
+                            disabled={busy}
+                            title="Marquer ce lieu comme fermé ?"
+                            description="Le lieu disparaîtra de la carte. Son statut pourra être changé depuis sa fiche."
+                            confirmLabel="Marquer fermé"
+                            onConfirm={() => resolve.mutate({ id: report.id, action: 'close_place' })}
+                          >
+                            Lieu fermé
+                          </ConfirmButton>
+                        </>
                       )}
                       <Button size="sm" variant="outline" disabled={busy} onClick={() => resolve.mutate({ id: report.id, action: 'none' })}>
                         Traité
@@ -169,9 +214,19 @@ export function ReportsPage() {
               </TableRow>
             )
           })}
-          {!isLoading && rows.length === 0 && <EmptyRow colSpan={4}>Aucun signalement.</EmptyRow>}
+          {!isLoading && rows.length === 0 && <EmptyRow colSpan={5}>Aucun signalement.</EmptyRow>}
         </TableBody>
       </Table>
+      {selection.count > 0 && (
+        <SelectionBar label={countLabel(selection.count, 'signalement sélectionné', 'signalements sélectionnés')} onClear={selection.clear}>
+          <Button size="sm" variant="outline" disabled={bulk.isPending} onClick={() => bulk.mutate('resolve')}>
+            Traité
+          </Button>
+          <Button size="sm" variant="outline" disabled={bulk.isPending} onClick={() => bulk.mutate('reject')}>
+            Rejeter
+          </Button>
+        </SelectionBar>
+      )}
       <Pager page={page} data={data} onChange={(next) => update({ page: String(next) })} />
     </>
   )

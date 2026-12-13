@@ -36,12 +36,23 @@ urlpatterns = [
     # API d'administration (backoffice)
     path('api/admin/dashboard/', admin_api.AdminDashboardAPIView.as_view(), name='admin-dashboard'),
     path('api/admin/places/', admin_api.AdminPlaceListAPIView.as_view(), name='admin-place-list'),
+    path('api/admin/places/delete/', admin_api.AdminPlaceDeleteAPIView.as_view(), name='admin-place-delete'),
     path('api/admin/places/status/', admin_api.AdminPlaceStatusAPIView.as_view(), name='admin-place-status'),
     path('api/admin/places/<uuid:pk>/', admin_api.AdminPlaceDetailAPIView.as_view(), name='admin-place-detail'),
     path('api/admin/reviews/', admin_api.AdminReviewListAPIView.as_view(), name='admin-review-list'),
+    path('api/admin/reviews/<uuid:pk>/', admin_api.AdminReviewDetailAPIView.as_view(), name='admin-review-detail'),
+    path('api/admin/reviews/delete/', admin_api.AdminReviewDeleteAPIView.as_view(), name='admin-review-delete'),
     path('api/admin/reviews/hide/', admin_api.AdminReviewHideAPIView.as_view(), name='admin-review-hide'),
     path('api/admin/reviews/publish/', admin_api.AdminReviewPublishAPIView.as_view(), name='admin-review-publish'),
     path('api/admin/reports/', admin_api.AdminReportListAPIView.as_view(), name='admin-report-list'),
+    path(
+        'api/admin/reports/resolve/', admin_api.AdminReportBulkResolveAPIView.as_view(),
+        name='admin-report-bulk-resolve',
+    ),
+    path(
+        'api/admin/reports/reject/', admin_api.AdminReportBulkRejectAPIView.as_view(),
+        name='admin-report-bulk-reject',
+    ),
     path(
         'api/admin/reports/<uuid:pk>/resolve/',
         admin_api.AdminReportResolveAPIView.as_view(),
@@ -53,6 +64,11 @@ urlpatterns = [
         name='admin-report-reject',
     ),
     path('api/admin/categories/', admin_api.AdminCategoryListAPIView.as_view(), name='admin-category-list'),
+    path(
+        'api/admin/categories/visibility/', admin_api.AdminCategoryVisibilityAPIView.as_view(),
+        name='admin-category-visibility',
+    ),
+    path('api/admin/categories/delete/', admin_api.AdminCategoryDeleteAPIView.as_view(), name='admin-category-delete'),
     path(
         'api/admin/categories/<uuid:pk>/',
         admin_api.AdminCategoryDetailAPIView.as_view(),

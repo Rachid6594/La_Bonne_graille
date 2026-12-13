@@ -261,6 +261,10 @@ class BulkIdsSerializer(serializers.Serializer):
     ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=200)
 
 
+class AdminCategoryVisibilitySerializer(BulkIdsSerializer):
+    is_active = serializers.BooleanField(help_text="false : la catégorie disparaît de l'appli et du site")
+
+
 class AdminPlaceStatusSerializer(BulkIdsSerializer):
     status = serializers.ChoiceField(Place.Status.choices)
 
@@ -307,9 +311,25 @@ class AdminReportSerializer(ReportSerializer):
 
 class ReportResolveSerializer(serializers.Serializer):
     action = serializers.ChoiceField(
-        ['none', 'hide_review', 'close_place'], default='none',
-        help_text="Sanction appliquée : masquer l'avis, marquer le lieu fermé, ou rien.",
+        ['none', 'hide_review', 'hide_place', 'close_place'], default='none',
+        help_text="Sanction appliquée : masquer l'avis, masquer le lieu, marquer le lieu fermé, ou rien.",
     )
+
+
+class AdminTargetReportSerializer(ReportSerializer):
+    """Signalement vu depuis la fiche de sa cible : la cible est déjà connue."""
+
+    reporter = PublicUserSerializer(read_only=True)
+
+    class Meta(ReportSerializer.Meta):
+        fields = ['id', 'reason', 'reason_label', 'details', 'status', 'reporter', 'created_at']
+
+
+class AdminReviewDetailSerializer(AdminReviewSerializer):
+    reports = AdminTargetReportSerializer(source='admin_reports', many=True, read_only=True)
+
+    class Meta(AdminReviewSerializer.Meta):
+        fields = AdminReviewSerializer.Meta.fields + ['reports']
 
 
 # Carte

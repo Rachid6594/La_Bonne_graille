@@ -123,6 +123,10 @@ class PlaceService:
     def delete_place(self, place: Place) -> None:
         self.repository.delete(place)
 
+    def delete_places(self, place_ids) -> int:
+        """Suppression définitive, avec photos, avis et signalements."""
+        return self.repository.delete_many(place_ids)
+
     def add_photo(self, place: Place, uploaded):
         count = self.repository.count_photos(place)
         if count >= settings.MAX_PHOTOS_PER_PLACE:

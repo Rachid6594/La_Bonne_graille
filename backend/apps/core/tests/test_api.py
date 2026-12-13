@@ -38,6 +38,22 @@ class CategoryApiTests(ApiTestCase):
         self.assertEqual([(c['slug'], c['place_count']) for c in response.data], [('alloco', 0), ('garba', 1)])
 
 
+    def test_deactivated_category_disappears_for_users(self):
+        garba = make_category('garba')
+        hidden = make_category('cachee', is_active=False)
+        place = make_place()
+        link(place, garba, primary=True)
+        link(place, hidden)
+
+        detail = self.client.get(reverse('core:place-detail', args=[place.pk])).data
+        by_hidden = self.client.get(reverse('core:place-list'), {'category': 'cachee'}).data
+        feature = self.client.get(reverse('core:place-geojson')).data['features'][0]
+
+        self.assertEqual([c['slug'] for c in detail['categories']], ['garba'])
+        self.assertEqual(by_hidden, [])
+        self.assertEqual(feature['properties']['categories'], ['garba'])
+
+
 class PlaceListApiTests(ApiTestCase):
     def setUp(self):
         super().setUp()

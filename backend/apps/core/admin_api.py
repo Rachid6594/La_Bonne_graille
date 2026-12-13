@@ -19,10 +19,12 @@ from apps.core.icons import library
 from apps.core.models import Place, Report, Review
 from apps.core.serializers import (
     AdminCategorySerializer,
+    AdminCategoryVisibilitySerializer,
     AdminPlaceSerializer,
     AdminPlaceStatusSerializer,
     AdminPlaceWriteSerializer,
     AdminReportSerializer,
+    AdminReviewDetailSerializer,
     AdminReviewSerializer,
     BulkIdsSerializer,
     IconLibrarySerializer,
@@ -91,6 +93,21 @@ class AdminPlaceDetailAPIView(AdminAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+def bulk_data(request, serializer_class=BulkIdsSerializer) -> dict:
+    """Corps des actions groupées : {"ids": [...]} et éventuellement un réglage."""
+    serializer = serializer_class(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+class AdminPlaceDeleteAPIView(AdminAPIView):
+    """Supprimer plusieurs lieux, avec leurs photos, avis et signalements."""
+
+    @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
+    def post(self, request):
+        return Response({'deleted': PlaceService().delete_places(bulk_data(request)['ids'])})
+
+
 class AdminPlaceStatusAPIView(AdminAPIView):
     """Changer le statut de plusieurs lieux d'un coup (publier, rejeter, fermer)."""
 
@@ -131,6 +148,18 @@ class AdminReviewListAPIView(generics.ListAPIView):
         )
 
 
+class AdminReviewDetailAPIView(AdminAPIView):
+    """Un avis avec tous ses signalements (aucun si personne ne l'a signalé)."""
+
+    @extend_schema(tags=['admin'], responses={200: AdminReviewDetailSerializer})
+    def get(self, request, pk):
+        review = ReviewService().admin_search().filter(pk=pk).first()
+        if review is None:
+            raise NotFound('Avis introuvable.')
+        review.admin_reports = ReportService().list_for_review(review)
+        return Response(AdminReviewDetailSerializer(review, context={'request': request}).data)
+
+
 class AdminReviewModerationAPIView(AdminAPIView):
     """Masquer (et clore leurs signalements) ou republier plusieurs avis."""
 
@@ -147,6 +176,14 @@ class AdminReviewModerationAPIView(AdminAPIView):
         else:
             updated = service.publish_reviews(reviews)
         return Response({'updated': updated})
+
+
+class AdminReviewDeleteAPIView(AdminAPIView):
+    """Supprimer plusieurs avis, avec leurs photos et signalements."""
+
+    @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
+    def post(self, request):
+        return Response({'deleted': ReviewService().delete_reviews(bulk_data(request)['ids'])})
 
 
 class AdminReviewHideAPIView(AdminReviewModerationAPIView):
@@ -195,6 +232,29 @@ class AdminReportResolveAPIView(AdminReportActionAPIView):
         return self.report_response(pk)
 
 
+class AdminReportBulkAPIView(AdminAPIView):
+    """Traiter (sans sanction) ou rejeter plusieurs signalements ; ceux déjà traités ne changent pas."""
+
+    decision = ''
+
+    @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
+    def post(self, request):
+        ids = bulk_data(request)['ids']
+        service = ReportService()
+        updated = service.resolve_many(ids) if self.decision == 'resolve' else service.reject_many(ids)
+        return Response({'updated': updated})
+
+
+@extend_schema_view(post=extend_schema(operation_id='admin_reports_bulk_resolve'))
+class AdminReportBulkResolveAPIView(AdminReportBulkAPIView):
+    decision = 'resolve'
+
+
+@extend_schema_view(post=extend_schema(operation_id='admin_reports_bulk_reject'))
+class AdminReportBulkRejectAPIView(AdminReportBulkAPIView):
+    decision = 'reject'
+
+
 class AdminReportRejectAPIView(AdminReportActionAPIView):
     """Signalement non fondé : rien n'est changé sur la cible."""
 
@@ -220,6 +280,24 @@ class AdminCategoryListAPIView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         serializer.instance = CategoryService().create(**serializer.validated_data)
+
+
+class AdminCategoryVisibilityAPIView(AdminAPIView):
+    """Afficher ou masquer plusieurs catégories pour les utilisateurs."""
+
+    @extend_schema(tags=['admin'], request=AdminCategoryVisibilitySerializer, responses={200: dict})
+    def post(self, request):
+        data = bulk_data(request, AdminCategoryVisibilitySerializer)
+        return Response({'updated': CategoryService().set_active(data['ids'], data['is_active'])})
+
+
+class AdminCategoryDeleteAPIView(AdminAPIView):
+    """Supprimer plusieurs catégories. Celles qu'un lieu utilise encore sont gardées et listées dans `kept`."""
+
+    @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
+    def post(self, request):
+        deleted, kept = CategoryService().delete_unused(bulk_data(request)['ids'])
+        return Response({'deleted': deleted, 'kept': kept})
 
 
 @extend_schema_view(

@@ -56,6 +56,10 @@ class ReviewService:
     def delete_review(self, review: Review) -> None:
         self.repository.delete(review)
 
+    def delete_reviews(self, review_ids) -> int:
+        """Suppression définitive, avec photos et signalements."""
+        return self.repository.delete_many(review_ids)
+
     def add_photo(self, review: Review, uploaded):
         count = self.repository.count_photos(review)
         if count >= settings.MAX_PHOTOS_PER_REVIEW:

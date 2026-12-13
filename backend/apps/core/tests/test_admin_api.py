@@ -29,7 +29,7 @@ class AdminDashboardTests(AdminApiTestCase):
 
         data = self.client.get(reverse('core:admin-dashboard')).data
 
-        self.assertEqual(data['places'], {'PENDING': 1, 'PUBLISHED': 1, 'REJECTED': 0, 'CLOSED': 0})
+        self.assertEqual(data['places'], {'PENDING': 1, 'PUBLISHED': 1, 'HIDDEN': 0, 'REJECTED': 0, 'CLOSED': 0})
         self.assertEqual(data['reviews']['PUBLISHED'], 1)
         self.assertEqual(data['open_reports'], 1)
         self.assertEqual(data['users'], 3)
@@ -70,6 +70,17 @@ class AdminPlaceTests(AdminApiTestCase):
         self.assertEqual((response.data['name'], response.data['status']), ('Corrigé', 'CLOSED'))
         self.assertEqual(response.data['primary_category']['slug'], 'garba')
 
+    def test_hidden_place_leaves_the_public_side(self):
+        url = reverse('core:admin-place-detail', args=[self.published.pk])
+
+        response = self.client.patch(url, {'status': 'HIDDEN'})
+
+        self.assertEqual(response.data['status'], 'HIDDEN')
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(reverse('core:place-detail', args=[self.published.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse('core:place-list')).data, [])
+        self.assertEqual(self.client.get(reverse('core:place-page', args=[self.published.slug])).status_code, 404)
+
     def test_deletes_a_place(self):
         response = self.client.delete(reverse('core:admin-place-detail', args=[self.pending.pk]))
 
@@ -97,6 +108,31 @@ class AdminReviewTests(AdminApiTestCase):
 
         self.assertEqual([(r['id'], r['open_report_count']) for r in many], [(str(self.reported.pk), 2)])
         self.assertEqual(everything[0]['id'], str(self.reported.pk))  # les plus signalés en premier
+
+    def test_detail_lists_reports_even_when_there_are_none(self):
+        reported = self.client.get(reverse('core:admin-review-detail', args=[self.reported.pk]))
+        quiet = self.client.get(reverse('core:admin-review-detail', args=[self.quiet.pk]))
+
+        self.assertEqual(reported.status_code, 200, reported.data)
+        self.assertEqual(reported.data['comment'], 'Nul')
+        self.assertEqual(reported.data['open_report_count'], 2)
+        self.assertEqual(sorted(r['reporter']['pseudo'] for r in reported.data['reports']), ['c', 'd'])
+        self.assertEqual(reported.data['reports'][0]['reason_label'], 'Contenu inapproprié')
+        self.assertEqual((quiet.data['reports'], quiet.data['status']), ([], 'PUBLISHED'))
+
+    def test_detail_is_for_admins_only(self):
+        url = reverse('core:admin-review-detail', args=[self.quiet.pk])
+        self.assertEqual(self.client.get(reverse('core:admin-review-detail', args=[self.quiet.place.pk])).status_code, 404)
+
+        self.login(make_user('curieux'))
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_hides_a_review_nobody_reported(self):
+        response = self.client.post(reverse('core:admin-review-hide'), {'ids': [str(self.quiet.pk)]})
+
+        self.assertEqual(response.data, {'updated': 1})
+        self.quiet.refresh_from_db()
+        self.assertEqual(self.quiet.status, Review.Status.HIDDEN)
 
     def test_hide_then_publish(self):
         hidden = self.client.post(reverse('core:admin-review-hide'), {'ids': [str(self.reported.pk)]})
@@ -150,9 +186,19 @@ class AdminReportTests(AdminApiTestCase):
         self.review_report.refresh_from_db()
         self.assertEqual(self.review_report.status, Report.Status.OPEN)  # l'avis reste à traiter à part
 
+    def test_resolve_by_hiding_the_place(self):
+        response = self.resolve(self.place_report, 'hide_place')
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.place.refresh_from_db()
+        self.assertEqual(self.place.status, Place.Status.HIDDEN)
+        self.review_report.refresh_from_db()
+        self.assertEqual(self.review_report.status, Report.Status.OPEN)
+
     def test_action_must_match_the_target(self):
         self.assertEqual(self.resolve(self.place_report, 'hide_review').status_code, 400)
         self.assertEqual(self.resolve(self.review_report, 'close_place').status_code, 400)
+        self.assertEqual(self.resolve(self.review_report, 'hide_place').status_code, 400)
 
     def test_reject_and_cannot_process_twice(self):
         url = reverse('core:admin-report-reject', args=[self.place_report.pk])
@@ -198,3 +244,65 @@ class AdminCategoryTests(TempMediaMixin, AdminApiTestCase):
         self.assertEqual(refused.status_code, 400)
         self.assertEqual(deleted.status_code, 204)
         self.assertEqual(list(Category.objects.values_list('slug', flat=True)), ['garba'])
+
+
+class AdminBulkActionTests(AdminApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.garba = make_category('garba')
+        self.unused = make_category('vide', name='Vide')
+        self.first = make_place(name='Premier')
+        self.second = make_place(name='Second')
+        link(self.first, self.garba, primary=True)
+        self.review = Review.objects.create(place=self.first, author=make_user('a'), rating=2)
+        self.report = Report.objects.create(
+            reporter=make_user('b'), reason=Report.Reason.SPAM, review=self.review, place=self.first,
+        )
+
+    def post(self, name, **data):
+        return self.client.post(reverse(f'core:{name}'), data, format='json')
+
+    def test_deletes_several_places_with_their_reviews(self):
+        response = self.post('admin-place-delete', ids=[str(self.first.pk), str(self.second.pk)])
+
+        self.assertEqual(response.data, {'deleted': 2})
+        self.assertFalse(Review.objects.exists())
+        self.assertFalse(Report.objects.exists())
+
+    def test_deletes_several_reviews(self):
+        response = self.post('admin-review-delete', ids=[str(self.review.pk)])
+
+        self.assertEqual(response.data, {'deleted': 1})
+        self.assertFalse(Report.objects.exists())
+        self.assertTrue(Place.objects.filter(pk=self.first.pk).exists())
+
+    def test_hides_then_shows_several_categories(self):
+        ids = [str(self.garba.pk), str(self.unused.pk)]
+
+        self.assertEqual(self.post('admin-category-visibility', ids=ids, is_active=False).data, {'updated': 2})
+        self.assertFalse(Category.objects.filter(is_active=True).exists())
+        self.post('admin-category-visibility', ids=ids, is_active=True)
+        self.assertEqual(Category.objects.filter(is_active=True).count(), 2)
+
+    def test_category_delete_keeps_the_ones_in_use(self):
+        response = self.post('admin-category-delete', ids=[str(self.garba.pk), str(self.unused.pk)])
+
+        self.assertEqual(response.data, {'deleted': 1, 'kept': ['Garba']})
+        self.assertEqual(list(Category.objects.values_list('slug', flat=True)), ['garba'])
+
+    def test_resolves_or_rejects_open_reports_only(self):
+        ids = [str(self.report.pk)]
+
+        self.assertEqual(self.post('admin-report-bulk-resolve', ids=ids).data, {'updated': 1})
+        self.assertEqual(self.post('admin-report-bulk-reject', ids=ids).data, {'updated': 0})
+        self.report.refresh_from_db()
+        self.assertEqual(self.report.status, Report.Status.RESOLVED)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.status, Review.Status.PUBLISHED)  # sans sanction
+
+    def test_bulk_actions_need_ids_and_an_admin(self):
+        self.assertEqual(self.post('admin-place-delete', ids=[]).status_code, 400)
+
+        self.login(make_user('curieux'))
+        self.assertEqual(self.post('admin-review-delete', ids=[str(self.review.pk)]).status_code, 403)
+        self.assertTrue(Review.objects.exists())

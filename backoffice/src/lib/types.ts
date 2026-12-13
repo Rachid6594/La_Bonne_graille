@@ -1,11 +1,11 @@
 // Types des réponses de l'API (voir /api/docs/ côté Django).
 
 export type Role = 'USER' | 'ADMIN'
-export type PlaceStatus = 'PENDING' | 'PUBLISHED' | 'REJECTED' | 'CLOSED'
+export type PlaceStatus = 'PENDING' | 'PUBLISHED' | 'HIDDEN' | 'REJECTED' | 'CLOSED'
 export type ReviewStatus = 'PUBLISHED' | 'HIDDEN'
 export type ReportStatus = 'OPEN' | 'RESOLVED' | 'REJECTED'
 export type ReportReason = 'CLOSED' | 'WRONG_INFO' | 'INAPPROPRIATE' | 'SPAM' | 'OTHER'
-export type ResolveAction = 'none' | 'hide_review' | 'close_place'
+export type ResolveAction = 'none' | 'hide_review' | 'hide_place' | 'close_place'
 
 export interface Page<T> {
   count: number
@@ -104,6 +104,22 @@ export interface AdminReview {
   status: ReviewStatus
   open_report_count: number
   created_at: string
+}
+
+// Signalement vu depuis la fiche de l'avis visé.
+export interface TargetReport {
+  id: string
+  reason: ReportReason
+  reason_label: string
+  details: string
+  status: ReportStatus
+  reporter: PublicUser
+  created_at: string
+}
+
+export interface AdminReviewDetail extends AdminReview {
+  updated_at: string
+  reports: TargetReport[]
 }
 
 export interface AdminReport {

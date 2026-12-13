@@ -4,17 +4,20 @@ import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { CategoryIcon } from '@/components/category-icon'
+import { ConfirmButton } from '@/components/confirm-button'
 import { NativeSelect } from '@/components/native-select'
 import { EmptyRow, PageHeader } from '@/components/page-header'
 import { Pager } from '@/components/pager'
+import { SelectionBar } from '@/components/selection-bar'
 import { ReportCount, StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
+import { countLabel, formatDate, formatDay, formatRating, PLACE_STATUS } from '@/lib/labels'
 import { useRowLink } from '@/lib/row-link'
-import { formatDate, formatDay, formatRating, PLACE_STATUS } from '@/lib/labels'
+import { useSelection } from '@/lib/selection'
 import type { AdminPlace, Page, PlaceStatus } from '@/lib/types'
 
 export function PlacesPage() {
@@ -23,7 +26,6 @@ export function PlacesPage() {
   const q = params.get('q') ?? ''
   const page = Number(params.get('page') ?? 1)
   const [search, setSearch] = useState(q)
-  const [selected, setSelected] = useState<string[]>([])
   const queryClient = useQueryClient()
   const rowLink = useRowLink()
 
@@ -32,17 +34,31 @@ export function PlacesPage() {
     queryFn: () => api.get<Page<AdminPlace>>('/api/admin/places/', { status, q, page }),
     placeholderData: keepPreviousData,
   })
+  const rows = data?.results ?? []
+  const selection = useSelection(rows)
+
+  function done(message: string) {
+    toast.success(message)
+    selection.clear()
+    for (const key of ['places', 'place', 'dashboard']) {
+      void queryClient.invalidateQueries({ queryKey: [key] })
+    }
+  }
 
   const setStatus = useMutation({
-    mutationFn: (next: PlaceStatus) => api.post<{ updated: number }>('/api/admin/places/status/', { ids: selected, status: next }),
-    onSuccess: (result, next) => {
-      toast.success(`${result.updated} lieu(x) passé(s) en « ${PLACE_STATUS[next].label} ».`)
-      setSelected([])
-      void queryClient.invalidateQueries({ queryKey: ['places'] })
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-    },
+    mutationFn: (next: PlaceStatus) =>
+      api.post<{ updated: number }>('/api/admin/places/status/', { ids: selection.ids, status: next }),
+    onSuccess: (result, next) =>
+      done(`${countLabel(result.updated, 'lieu passé', 'lieux passés')} en « ${PLACE_STATUS[next].label} ».`),
     onError: (error) => toast.error(error.message),
   })
+
+  const remove = useMutation({
+    mutationFn: () => api.post<{ deleted: number }>('/api/admin/places/delete/', { ids: selection.ids }),
+    onSuccess: (result) => done(`${countLabel(result.deleted, 'lieu supprimé', 'lieux supprimés')}.`),
+    onError: (error) => toast.error(error.message),
+  })
+  const busy = setStatus.isPending || remove.isPending
 
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -52,11 +68,8 @@ export function PlacesPage() {
     }
     if (!('page' in changes)) next.delete('page')
     setParams(next)
-    setSelected([])
+    selection.clear()
   }
-
-  const rows = data?.results ?? []
-  const allChecked = rows.length > 0 && rows.every((place) => selected.includes(place.id))
 
   return (
     <>
@@ -83,30 +96,11 @@ export function PlacesPage() {
         </NativeSelect>
       </PageHeader>
 
-      {selected.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-2 text-sm">
-          <span className="px-2">{selected.length} sélectionné(s)</span>
-          <Button size="sm" onClick={() => setStatus.mutate('PUBLISHED')} disabled={setStatus.isPending}>
-            Publier
-          </Button>
-          <Button size="sm" variant="destructive" onClick={() => setStatus.mutate('REJECTED')} disabled={setStatus.isPending}>
-            Rejeter
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => setStatus.mutate('CLOSED')} disabled={setStatus.isPending}>
-            Marquer fermé
-          </Button>
-        </div>
-      )}
-
       <Table>
         <TableHeader>
           <TableRow>
             <TableHead className="w-8">
-              <Checkbox
-                aria-label="Tout sélectionner"
-                checked={allChecked}
-                onCheckedChange={(checked) => setSelected(checked ? rows.map((place) => place.id) : [])}
-              />
+              <Checkbox aria-label="Tout sélectionner" {...selection.all} />
             </TableHead>
             <TableHead>Lieu</TableHead>
             <TableHead>
@@ -121,14 +115,12 @@ export function PlacesPage() {
         </TableHeader>
         <TableBody>
           {rows.map((place) => (
-            <TableRow key={place.id} data-state={selected.includes(place.id) ? 'selected' : undefined} {...rowLink(`/lieux/${place.id}`)}>
+            <TableRow key={place.id} data-state={selection.has(place.id) ? 'selected' : undefined} {...rowLink(`/lieux/${place.id}`)}>
               <TableCell>
                 <Checkbox
                   aria-label={`Sélectionner ${place.name}`}
-                  checked={selected.includes(place.id)}
-                  onCheckedChange={(checked) =>
-                    setSelected((current) => (checked ? [...current, place.id] : current.filter((id) => id !== place.id)))
-                  }
+                  checked={selection.has(place.id)}
+                  onCheckedChange={(checked) => selection.toggle(place.id, checked)}
                 />
               </TableCell>
               <TableCell>
@@ -166,6 +158,32 @@ export function PlacesPage() {
           {!isLoading && rows.length === 0 && <EmptyRow colSpan={8}>Aucun lieu.</EmptyRow>}
         </TableBody>
       </Table>
+      {selection.count > 0 && (
+        <SelectionBar label={countLabel(selection.count, 'lieu sélectionné', 'lieux sélectionnés')} onClear={selection.clear}>
+          <Button size="sm" disabled={busy} onClick={() => setStatus.mutate('PUBLISHED')}>
+            Publier
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setStatus.mutate('HIDDEN')}>
+            Masquer
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setStatus.mutate('REJECTED')}>
+            Rejeter
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setStatus.mutate('CLOSED')}>
+            Marquer fermé
+          </Button>
+          <ConfirmButton
+            variant="destructive"
+            disabled={busy}
+            title={`Supprimer ${countLabel(selection.count, 'lieu', 'lieux')} ?`}
+            description="Leurs photos, avis et signalements seront supprimés définitivement. Pour retirer un lieu de la carte sans rien perdre, masque-le."
+            confirmLabel="Supprimer définitivement"
+            onConfirm={() => remove.mutate()}
+          >
+            Supprimer
+          </ConfirmButton>
+        </SelectionBar>
+      )}
       <Pager page={page} data={data} onChange={(next) => update({ page: String(next) })} />
     </>
   )

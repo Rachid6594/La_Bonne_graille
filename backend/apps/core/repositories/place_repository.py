@@ -86,7 +86,10 @@ class PlaceRepository(BaseRepository[Place]):
         """Lieux publiés filtrés. Avec `near`, seuls ceux à moins de `radius_m` mètres, du plus proche au plus loin."""
         queryset = self.model.objects.filter(status=Place.Status.PUBLISHED)
         if category:
-            queryset = queryset.filter(category_links__category__slug=category)
+            # Une catégorie désactivée n'existe plus pour les utilisateurs, même par son slug.
+            queryset = queryset.filter(
+                category_links__category__slug=category, category_links__category__is_active=True,
+            )
         if query:
             # unaccent : « braise » trouve « braisé », « Tanti » trouve « Tantie ».
             queryset = queryset.filter(

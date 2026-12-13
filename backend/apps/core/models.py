@@ -78,6 +78,7 @@ class Place(UUIDModel):
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'En attente'
         PUBLISHED = 'PUBLISHED', 'Publié'
+        HIDDEN = 'HIDDEN', 'Masqué'  # retiré de la carte par un admin, sans être fermé
         REJECTED = 'REJECTED', 'Rejeté'
         CLOSED = 'CLOSED', 'Fermé'
 

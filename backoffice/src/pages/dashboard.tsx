@@ -252,7 +252,7 @@ export function DashboardPage() {
             <Figure
               value={data.places.PUBLISHED}
               label={data.places.PUBLISHED > 1 ? 'lieux sur la carte' : 'lieu sur la carte'}
-              detail={`${data.places.CLOSED} fermés, ${data.places.REJECTED} rejetés`}
+              detail={`${data.places.HIDDEN} masqués, ${data.places.CLOSED} fermés, ${data.places.REJECTED} rejetés`}
             />
             <Figure value={data.reviews.PUBLISHED} label="avis visibles" detail={`${data.reviews.HIDDEN} masqués`} />
             <Figure value={data.users} label={data.users > 1 ? 'comptes' : 'compte'} />

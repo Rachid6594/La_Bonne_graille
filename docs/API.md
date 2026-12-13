@@ -193,9 +193,21 @@ Un seul signalement ouvert par personne et par cible ; on ne peut pas signaler s
 
 | Route | Contenu |
 |---|---|
-| `GET /api/me/places/` | lieux proposés, avec leur `status` (PENDING, PUBLISHED, REJECTED, CLOSED) |
+| `GET /api/me/places/` | lieux proposés, avec leur `status` (voir les statuts ci-dessous) |
 | `GET /api/me/reviews/` | mes avis, avec leur `status` (PUBLISHED, HIDDEN) |
 | `GET /api/me/favorites/` | mes lieux favoris |
+
+Statuts d'un lieu :
+
+| `status` | Libellé | Sur la carte |
+|---|---|---|
+| `PENDING` | En attente | non, en attente de validation |
+| `PUBLISHED` | Publié | oui |
+| `HIDDEN` | Masqué | non, retiré par un admin (signalement, contenu inapproprié) |
+| `REJECTED` | Rejeté | non, refusé à la validation |
+| `CLOSED` | Fermé | non, le lieu n'existe plus |
+
+Prévoir une valeur inconnue (statut ajouté plus tard) : l'afficher comme « non visible ».
 
 ## Pagination
 
@@ -235,3 +247,18 @@ il est posé dans un cookie `HttpOnly` (illisible par le JavaScript), `SameSite=
 | POST | `/api/admin/auth/login/` | `email`, `password` | `{"access": "...", "user": {...}}` et le cookie ; 403 si le compte n'est pas `ADMIN` |
 | POST | `/api/admin/auth/refresh/` | aucun (cookie) | `{"access": "..."}`, cookie renouvelé ; 401 si pas de session ou si le compte n'est plus `ADMIN` |
 | POST | `/api/admin/auth/logout/` | aucun (cookie) | 204, jeton révoqué et cookie supprimé |
+
+Actions groupées du backoffice : `POST` avec `{"ids": ["<uuid>", ...]}` (200 au plus).
+
+| Route | Corps en plus | Réponse |
+|---|---|---|
+| `/api/admin/places/status/` | `status` | `{"updated": n}` |
+| `/api/admin/places/delete/` | | `{"deleted": n}` |
+| `/api/admin/reviews/hide/`, `/api/admin/reviews/publish/` | | `{"updated": n}` |
+| `/api/admin/reviews/delete/` | | `{"deleted": n}` |
+| `/api/admin/reports/resolve/`, `/api/admin/reports/reject/` | | `{"updated": n}`, signalements ouverts seulement |
+| `/api/admin/categories/visibility/` | `is_active` | `{"updated": n}` |
+| `/api/admin/categories/delete/` | | `{"deleted": n, "kept": ["nom", ...]}` : une catégorie encore utilisée par un lieu est gardée |
+
+`GET /api/admin/reviews/<id>/` renvoie un avis avec tous ses signalements (`reports`), même quand il n'y en a aucun.
+Un signalement de lieu peut être traité avec l'action `hide_place` (lieu masqué) en plus de `close_place`.

@@ -27,5 +27,8 @@ class CategoryRepository(BaseRepository[Category]):
             queryset = queryset.filter(is_active=True)
         return {category.slug: category for category in queryset}
 
+    def set_active(self, ids, is_active: bool) -> int:
+        return self.by_ids(ids).update(is_active=is_active)
+
     def is_used(self, category) -> bool:
         return category.place_links.exists()
