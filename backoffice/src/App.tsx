@@ -43,7 +43,7 @@ function App() {
             <CardHeader>
               <CardTitle>Lieux</CardTitle>
               <CardDescription>
-                Administration React + shadcn/ui branchée sur l’API Django.
+                Administration React + shadcn/ui branchée sur l'API Django.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">

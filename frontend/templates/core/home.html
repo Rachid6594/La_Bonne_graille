@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
-{% block title %}GrailleMap — Accueil{% endblock %}
+{% block title %}GrailleMap : accueil{% endblock %}
 
 {% block content %}
 <section class="hero">
   <h1>GrailleMap</h1>
-  <p>Front Django — architecture repository pattern.</p>
+  <p>Les bons coins pour manger au Burkina Faso.</p>
 </section>
 
 <section class="places">
@@ -15,12 +15,12 @@
       {% for place in places %}
         <li>
           <strong>{{ place.name }}</strong>
-          <span>{{ place.latitude }}, {{ place.longitude }}</span>
+          <span>{{ place.city }}{% if place.district %}, {{ place.district }}{% endif %}</span>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p>Aucun lieu pour le moment. Ajoute-en via l’API ou l’admin.</p>
+    <p>Aucun lieu pour le moment. Ajoute-en via l'API ou l'admin.</p>
   {% endif %}
 </section>
 {% endblock %}

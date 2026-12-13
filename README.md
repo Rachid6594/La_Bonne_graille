@@ -55,4 +55,4 @@ flutter pub get
 flutter run
 ```
 
-L’app consomme `http://10.0.2.2:8000` (émulateur Android → localhost machine).
+L'app consomme `http://10.0.2.2:8000` (émulateur Android → localhost machine).

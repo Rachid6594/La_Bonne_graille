@@ -1,4 +1,4 @@
 abstract class BaseRepository<T> {
   Future<List<T>> getAll();
-  Future<T?> getById(int id);
+  Future<T?> getById(String id);
 }

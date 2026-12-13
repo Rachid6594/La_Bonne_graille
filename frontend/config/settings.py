@@ -21,8 +21,11 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'corsheaders',
+    'apps.accounts',
     'apps.core',
 ]
+
+AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -69,7 +72,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = 'fr-fr'
-TIME_ZONE = 'Europe/Paris'
+TIME_ZONE = 'Africa/Ouagadougou'
 USE_I18N = True
 USE_TZ = True
 
@@ -85,6 +88,10 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.AllowAny',
     ],
 }
+
+# Règles métier GrailleMap
+MAX_REVIEWS_PER_PLACE = 3  # avis maximum d'un utilisateur sur un même lieu (masqués compris)
+REVIEW_REPORTS_ALERT_THRESHOLD = 3  # à partir de ce nombre de signalements ouverts, l'avis est « très signalé » dans l'admin
 
 MAILERS = {
     'default': {

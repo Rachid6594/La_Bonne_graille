@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from typing import Generic, TypeVar
+from uuid import UUID
 
 from django.db import models
 
@@ -14,7 +15,7 @@ class BaseRepository(ABC, Generic[ModelT]):
     def model(self) -> type[ModelT]:
         raise NotImplementedError
 
-    def get_by_id(self, pk: int) -> ModelT | None:
+    def get_by_id(self, pk: UUID | str) -> ModelT | None:
         return self.model.objects.filter(pk=pk).first()
 
     def list_all(self):

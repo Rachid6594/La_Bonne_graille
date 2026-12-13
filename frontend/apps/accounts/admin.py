@@ -1,0 +1,48 @@
+from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
+
+from apps.accounts.models import AuthIdentity, User
+
+
+class UserCreationAdminForm(AdminUserCreationForm):
+    class Meta:
+        model = User
+        fields = ('pseudo', 'email')
+
+
+class UserChangeAdminForm(UserChangeForm):
+    class Meta:
+        model = User
+        fields = '__all__'
+
+
+class AuthIdentityInline(admin.TabularInline):
+    model = AuthIdentity
+    extra = 0
+
+
+@admin.register(User)
+class UserAdmin(BaseUserAdmin):
+    form = UserChangeAdminForm
+    add_form = UserCreationAdminForm
+    inlines = [AuthIdentityInline]
+
+    list_display = ('pseudo', 'email', 'role', 'is_active', 'created_at')
+    list_filter = ('role', 'is_active')
+    search_fields = ('pseudo', 'email')
+    ordering = ('-created_at',)
+    readonly_fields = ('created_at', 'last_login')
+
+    fieldsets = (
+        (None, {'fields': ('pseudo', 'email', 'password')}),
+        ('Profil', {'fields': ('avatar_url', 'notifications_enabled')}),
+        ('Droits', {'fields': ('role', 'is_active', 'is_superuser', 'groups', 'user_permissions')}),
+        ('Dates', {'fields': ('last_login', 'created_at')}),
+    )
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('pseudo', 'email', 'role', 'usable_password', 'password1', 'password2'),
+        }),
+    )

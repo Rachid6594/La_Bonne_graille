@@ -27,7 +27,7 @@ class PlaceRepository implements BaseRepository<Place> {
   }
 
   @override
-  Future<Place?> getById(int id) async {
+  Future<Place?> getById(String id) async {
     final response = await _client.get(Uri.parse('$baseUrl/api/places/$id/'));
     if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {

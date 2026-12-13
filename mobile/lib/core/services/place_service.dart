@@ -9,5 +9,5 @@ class PlaceService {
 
   Future<List<Place>> listPlaces() => _repository.getAll();
 
-  Future<Place?> getPlace(int id) => _repository.getById(id);
+  Future<Place?> getPlace(String id) => _repository.getById(id);
 }
