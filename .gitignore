@@ -3,7 +3,7 @@
 __pycache__/
 *.py[cod]
 *.sqlite3
-frontend/db.sqlite3
+backend/db.sqlite3
 *.egg-info/
 .pytest_cache/
 

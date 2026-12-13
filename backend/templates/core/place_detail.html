@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load l10n static %}
+
+{% block title %}{{ place.name }}, {{ place.city }} | {{ site_name }}{% endblock %}
+{% block description %}{{ summary }}{% endblock %}
+
+{% block meta %}
+  <link rel="canonical" href="{{ request.build_absolute_uri }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ site_name }}">
+  <meta property="og:title" content="{{ place.name }} ({{ place.city }})">
+  <meta property="og:description" content="{{ summary }}">
+  <meta property="og:url" content="{{ request.build_absolute_uri }}">
+  {% if photos %}
+    <meta property="og:image" content="{{ photos.0.url }}">
+    <meta name="twitter:card" content="summary_large_image">
+  {% else %}
+    <meta name="twitter:card" content="summary">
+  {% endif %}
+{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@{{ maplibre_version }}/dist/maplibre-gl.css">
+{% endblock %}
+
+{% block body_class %}page-place{% endblock %}
+
+{% block content %}
+<article class="place">
+  {% if photos %}
+    <div class="gallery">
+      {% for photo in photos %}
+        <img src="{{ photo.url }}" alt="{{ place.name }}, photo {{ forloop.counter }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <header class="place-header">
+    {% if categories %}
+      <div class="tags">
+        {% for category in categories %}
+          <span class="tag"><span class="dot" style="background: {{ category.color }}"></span>{{ category.name }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <h1>{{ place.name }}</h1>
+    <p class="muted">{% if place.district %}{{ place.district }}, {% endif %}{{ place.city }}</p>
+    <p class="rating">
+      {% if place.review_count %}
+        <span class="star" aria-hidden="true">★</span>
+        <strong>{{ place.average_rating|floatformat:1 }}</strong>/5 · {{ place.review_count }} avis
+      {% else %}
+        Pas encore d'avis
+      {% endif %}
+      {% if place.price_label %}· {{ place.price_label }}{% endif %}
+    </p>
+  </header>
+
+  {% if place.description %}
+    <p class="place-description">{{ place.description|linebreaksbr }}</p>
+  {% endif %}
+
+  <section class="infos" aria-label="Informations pratiques">
+    <dl>
+      {% if place.address %}<dt>Adresse</dt><dd>{{ place.address }}</dd>{% endif %}
+      {% if place.opening_hours %}<dt>Horaires</dt><dd>{{ place.opening_hours }}</dd>{% endif %}
+      {% if place.phone %}<dt>Téléphone</dt><dd><a href="tel:{{ place.phone }}">{{ place.phone }}</a></dd>{% endif %}
+    </dl>
+    <div class="actions">
+      <a class="btn btn-primary" href="geo:{{ place.latitude|unlocalize }},{{ place.longitude|unlocalize }}?q={{ place.latitude|unlocalize }},{{ place.longitude|unlocalize }}({{ place.name|urlencode }})">Ouvrir dans une appli GPS</a>
+      <a class="btn btn-secondary" href="{{ directions_url }}" rel="noopener">Itinéraire sur OpenStreetMap</a>
+      {% if place.phone %}<a class="btn btn-secondary" href="tel:{{ place.phone }}">Appeler</a>{% endif %}
+    </div>
+  </section>
+
+  <div
+    id="place-map"
+    class="map map-small"
+    data-style="{{ map_style_url }}"
+    data-lat="{{ place.latitude|unlocalize }}"
+    data-lng="{{ place.longitude|unlocalize }}"
+    data-color="{{ marker_color }}"
+    aria-label="Position de {{ place.name }}"
+  ></div>
+
+  <section class="reviews" aria-labelledby="reviews-title">
+    <h2 id="reviews-title">Avis</h2>
+    {% for review in reviews %}
+      <article class="review">
+        <header>
+          <strong>{{ review.author.pseudo }}</strong>
+          <span class="review-rating" aria-label="{{ review.rating }} sur 5">{% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
+          <time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|date:"j F Y" }}</time>
+        </header>
+        {% if review.comment %}<p>{{ review.comment|linebreaksbr }}</p>{% endif %}
+        {% if review.photos.all %}
+          <div class="review-photos">
+            {% for photo in review.photos.all %}
+              <img src="{{ photo.url }}" alt="Photo de {{ review.author.pseudo }}" loading="lazy">
+            {% endfor %}
+          </div>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p class="muted">Personne n'a encore donné son avis sur ce lieu.</p>
+    {% endfor %}
+  </section>
+
+  <aside class="app-cta">
+    <p>Pour donner ton avis ou ajouter un lieu, utilise l'appli {{ site_name }}.</p>
+    {% if app_download_url %}
+      <a class="btn btn-primary" href="{{ app_download_url }}" rel="noopener">Télécharger l'appli</a>
+    {% endif %}
+  </aside>
+</article>
+{% endblock %}
+
+{% block scripts %}
+  {% include "_maplibre.html" %}
+{% endblock %}
