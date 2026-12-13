@@ -1,59 +1,341 @@
 from django.conf import settings
+from django.contrib.gis.geos import Point
 from rest_framework import serializers
 
-from apps.core.models import Place
+from apps.accounts.serializers import PublicUserSerializer, absolute_media_url
+from apps.core.icons import DEFAULT_ICON, library_icon_url, library_keys
+from apps.core.models import Category, Place, Report, Review
+
+
+def _request(serializer):
+    return serializer.context.get('request')
+
+
+def _rounded(value):
+    return round(value, 1) if value is not None else None
+
+
+# Catégories
+
+
+def absolute_url(request, url: str) -> str:
+    return request.build_absolute_uri(url) if request is not None else url
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    icon_url = serializers.SerializerMethodField(help_text='Icône SVG en couleur à afficher pour la catégorie')
+    image_url = serializers.SerializerMethodField()
+    place_count = serializers.IntegerField(read_only=True, default=0, help_text='Lieux publiés')
+
+    class Meta:
+        model = Category
+        fields = ['id', 'slug', 'name', 'icon', 'icon_url', 'color', 'image_url', 'place_count']
+
+    def get_icon_url(self, category) -> str:
+        return absolute_url(_request(self), category.icon_url)
+
+    def get_image_url(self, category) -> str | None:
+        return absolute_media_url(_request(self), category.image)
+
+
+class AdminCategorySerializer(CategorySerializer):
+    icon = serializers.ChoiceField(choices=[], required=False, help_text='Clé de la bibliothèque (GET /api/admin/category-icons/)')
+    has_custom_icon = serializers.SerializerMethodField(help_text='Un SVG envoyé remplace l\'icône de la bibliothèque')
+
+    class Meta(CategorySerializer.Meta):
+        fields = CategorySerializer.Meta.fields + ['has_custom_icon', 'display_order', 'is_active']
+        read_only_fields = ['id']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['icon'].choices = library_keys()
+
+    def get_has_custom_icon(self, category) -> bool:
+        return bool(category.icon_file)
+
+
+class IconUploadSerializer(serializers.Serializer):
+    icon_file = serializers.FileField(help_text='Fichier SVG (200 Ko maximum), nettoyé à l\'envoi')
+
+
+class IconLibrarySerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    url = serializers.CharField()
+
+
+class CategoryLinkSerializer(serializers.Serializer):
+    """Catégorie d'un lieu (via PlaceCategory)."""
+
+    slug = serializers.CharField(source='category.slug')
+    name = serializers.CharField(source='category.name')
+    icon_url = serializers.SerializerMethodField()
+    color = serializers.CharField(source='category.color')
+    is_primary = serializers.BooleanField()
+
+    def get_icon_url(self, link) -> str:
+        return absolute_url(_request(self), link.category.icon_url)
+
+
+class PhotoSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    image_url = serializers.SerializerMethodField()
+    order = serializers.IntegerField()
+
+    def get_image_url(self, photo) -> str | None:
+        return absolute_media_url(_request(self), photo.image)
+
+
+# Lieux
+
+
+class PlaceSummarySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Place
+        fields = ['id', 'slug', 'name', 'status']
 
 
 class PlaceSerializer(serializers.ModelSerializer):
-    # Calculés par PlaceRepository (annotations), absents juste après une création.
-    average_rating = serializers.FloatField(read_only=True, allow_null=True)
+    """Lieu dans une liste. Les catégories et photos doivent être préchargées (PlaceRepository.with_details)."""
+
+    # Calculés par PlaceRepository (annotations).
+    average_rating = serializers.SerializerMethodField()
     review_count = serializers.IntegerField(read_only=True, default=0)
+    price_label = serializers.CharField(read_only=True)
+    primary_category = serializers.SerializerMethodField()
+    cover_url = serializers.SerializerMethodField()
+    latitude = serializers.FloatField(read_only=True)
+    longitude = serializers.FloatField(read_only=True)
+    distance_m = serializers.SerializerMethodField(help_text='Distance en mètres, seulement avec ?lat=&lng=')
 
     class Meta:
         model = Place
         fields = [
-            'id',
-            'slug',
-            'name',
-            'description',
-            'latitude',
-            'longitude',
-            'address',
-            'district',
-            'city',
-            'phone',
-            'price_level',
-            'opening_hours',
-            'status',
-            'average_rating',
-            'review_count',
-            'created_at',
-            'updated_at',
+            'id', 'slug', 'name', 'description', 'latitude', 'longitude', 'district', 'city',
+            'price_level', 'price_label', 'average_rating', 'review_count', 'primary_category', 'cover_url',
+            'distance_m',
         ]
-        read_only_fields = ['id', 'slug', 'status', 'created_at', 'updated_at']
+
+    def get_distance_m(self, place) -> int | None:
+        distance = getattr(place, 'distance', None)
+        return round(distance.m) if distance is not None else None
+
+    def get_average_rating(self, place) -> float | None:
+        return _rounded(getattr(place, 'average_rating', None))
+
+    def get_primary_category(self, place) -> dict | None:
+        links = list(place.category_links.all())
+        primary = next((link for link in links if link.is_primary), links[0] if links else None)
+        return CategoryLinkSerializer(primary, context=self.context).data if primary else None
+
+    def get_cover_url(self, place) -> str | None:
+        photos = list(place.photos.all())
+        return absolute_media_url(_request(self), photos[0].image) if photos else None
+
+
+class MyPlaceSerializer(PlaceSerializer):
+    """Lieu proposé par l'utilisateur connecté : il voit aussi s'il est en attente ou rejeté."""
+
+    class Meta(PlaceSerializer.Meta):
+        fields = PlaceSerializer.Meta.fields + ['status', 'created_at']
+
+
+class PlaceDetailSerializer(PlaceSerializer):
+    categories = CategoryLinkSerializer(source='category_links', many=True, read_only=True)
+    photos = PhotoSerializer(many=True, read_only=True)
+    is_favorite = serializers.BooleanField(read_only=True, default=False)
+    web_url = serializers.SerializerMethodField(help_text='Page publique partageable, si le lieu est publié')
+    can_edit = serializers.SerializerMethodField()
+
+    class Meta(PlaceSerializer.Meta):
+        fields = PlaceSerializer.Meta.fields + [
+            'address', 'phone', 'opening_hours', 'status', 'categories', 'photos',
+            'is_favorite', 'web_url', 'can_edit', 'created_at', 'updated_at',
+        ]
+
+    def get_web_url(self, place) -> str | None:
+        if place.status != Place.Status.PUBLISHED:
+            return None
+        request = _request(self)
+        url = place.get_absolute_url()
+        return request.build_absolute_uri(url) if request else url
+
+    def get_can_edit(self, place) -> bool:
+        from apps.core.services import PlaceService
+
+        request = _request(self)
+        user = getattr(request, 'user', None)
+        return bool(user and user.is_authenticated and PlaceService.can_edit(user, place))
+
+
+class PlaceWriteSerializer(serializers.ModelSerializer):
+    """Proposition ou modification d'un lieu. Le statut est géré par la modération."""
+
+    latitude = serializers.FloatField(min_value=-90, max_value=90)
+    longitude = serializers.FloatField(min_value=-180, max_value=180)
+    category_slugs = serializers.ListField(
+        child=serializers.SlugField(), min_length=1, max_length=settings.MAX_CATEGORIES_PER_PLACE,
+        help_text='Slugs des catégories (voir GET /api/categories/).',
+    )
+    primary_category = serializers.SlugField(
+        required=False, allow_blank=True, help_text='Slug de la catégorie principale (la première par défaut).',
+    )
+
+    class Meta:
+        model = Place
+        fields = [
+            'name', 'description', 'latitude', 'longitude', 'address', 'district', 'city', 'phone',
+            'price_level', 'opening_hours', 'category_slugs', 'primary_category',
+        ]
+
+    def validate(self, attrs):
+        has_lat, has_lng = 'latitude' in attrs, 'longitude' in attrs
+        if has_lat != has_lng:
+            raise serializers.ValidationError('Envoie latitude et longitude ensemble.')
+        if has_lat:
+            lat, lng = round(attrs.pop('latitude'), 6), round(attrs.pop('longitude'), 6)
+            min_lng, min_lat, max_lng, max_lat = settings.PLACE_BOUNDS
+            if not (min_lat <= lat <= max_lat and min_lng <= lng <= max_lng):
+                raise serializers.ValidationError(
+                    {'latitude': 'Ce point est en dehors du Burkina Faso. Latitude et longitude inversées ?'}
+                )
+            attrs['location'] = Point(lng, lat, srid=4326)
+        return attrs
+
+
+class AdminPlaceSerializer(PlaceDetailSerializer):
+    created_by = PublicUserSerializer(read_only=True)
+    open_report_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta(PlaceDetailSerializer.Meta):
+        fields = PlaceDetailSerializer.Meta.fields + ['created_by', 'open_report_count']
+
+
+class AdminPlaceWriteSerializer(PlaceWriteSerializer):
+    class Meta(PlaceWriteSerializer.Meta):
+        fields = PlaceWriteSerializer.Meta.fields + ['status']
+
+
+# Avis
+
+
+class ReviewSerializer(serializers.ModelSerializer):
+    author = PublicUserSerializer(read_only=True)
+    photos = PhotoSerializer(many=True, read_only=True)
+    is_mine = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Review
+        fields = ['id', 'place', 'author', 'rating', 'comment', 'photos', 'is_mine', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'place', 'created_at', 'updated_at']
+
+    def get_is_mine(self, review) -> bool:
+        user = getattr(_request(self), 'user', None)
+        return bool(user and user.is_authenticated and review.author_id == user.pk)
+
+
+class ReviewWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Review
+        fields = ['rating', 'comment']
+        extra_kwargs = {'comment': {'max_length': 2000}}
+
+
+class MyReviewSerializer(ReviewSerializer):
+    """Avis de l'utilisateur connecté : il voit aussi s'il a été masqué."""
+
+    place = PlaceSummarySerializer(read_only=True)
+
+    class Meta(ReviewSerializer.Meta):
+        fields = ReviewSerializer.Meta.fields + ['status']
+
+
+class AdminReviewSerializer(MyReviewSerializer):
+    open_report_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta(MyReviewSerializer.Meta):
+        fields = MyReviewSerializer.Meta.fields + ['open_report_count']
+
+
+class BulkIdsSerializer(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=200)
+
+
+class AdminPlaceStatusSerializer(BulkIdsSerializer):
+    status = serializers.ChoiceField(Place.Status.choices)
+
+
+# Signalements
+
+
+class ReportCreateSerializer(serializers.Serializer):
+    reason = serializers.ChoiceField(Report.Reason.choices)
+    details = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+    place = serializers.UUIDField(required=False, help_text='Lieu signalé (ou review)')
+    review = serializers.UUIDField(required=False, help_text='Avis signalé (ou place)')
+
+    def validate(self, attrs):
+        if ('place' in attrs) == ('review' in attrs):
+            raise serializers.ValidationError('Indique soit place, soit review.')
+        return attrs
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    reason_label = serializers.CharField(source='get_reason_display', read_only=True)
+
+    class Meta:
+        model = Report
+        fields = ['id', 'reason', 'reason_label', 'details', 'place', 'review', 'status', 'created_at']
+
+
+class AdminReportedReviewSerializer(serializers.ModelSerializer):
+    author = PublicUserSerializer(read_only=True)
+
+    class Meta:
+        model = Review
+        fields = ['id', 'author', 'rating', 'comment', 'status', 'created_at']
+
+
+class AdminReportSerializer(ReportSerializer):
+    reporter = PublicUserSerializer(read_only=True)
+    place = PlaceSummarySerializer(read_only=True)
+    review = AdminReportedReviewSerializer(read_only=True)
+
+    class Meta(ReportSerializer.Meta):
+        fields = ReportSerializer.Meta.fields + ['reporter']
+
+
+class ReportResolveSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(
+        ['none', 'hide_review', 'close_place'], default='none',
+        help_text="Sanction appliquée : masquer l'avis, marquer le lieu fermé, ou rien.",
+    )
+
+
+# Carte
 
 
 def places_to_geojson(places) -> dict:
     """FeatureCollection pour la carte. Attend un queryset de PlaceRepository.list_for_map()."""
     features = []
     for place in places:
-        rating = place.average_rating
         links = list(place.category_links.all())
         primary = next((link.category for link in links if link.is_primary), None)
         features.append({
             'type': 'Feature',
             'geometry': {'type': 'Point', 'coordinates': [float(place.longitude), float(place.latitude)]},
             'properties': {
+                'id': str(place.pk),
                 'slug': place.slug,
                 'name': place.name,
                 'url': place.get_absolute_url(),
                 'district': place.district,
                 'city': place.city,
-                'rating': round(rating, 1) if rating is not None else None,
+                'rating': _rounded(place.average_rating),
                 'review_count': place.review_count,
                 'categories': [link.category.slug for link in links],
                 'category_name': primary.name if primary else '',
-                'sticker': primary.sticker if primary else '',
+                'icon': primary.icon_url if primary else library_icon_url(DEFAULT_ICON),
                 'color': primary.color if primary else settings.MAP_DEFAULT_MARKER_COLOR,
             },
         })

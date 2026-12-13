@@ -1,4 +1,5 @@
-{% load static %}<script type="importmap">
+{% load static %}{{ map_config|json_script:"map-config" }}
+<script type="importmap" nonce="{{ csp_nonce }}">
   {"imports": {"maplibre-gl": "https://unpkg.com/maplibre-gl@{{ maplibre_version }}/dist/maplibre-gl.mjs"}}
 </script>
 <script type="module" src="{% static 'js/map.js' %}"></script>

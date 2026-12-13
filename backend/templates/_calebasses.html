@@ -1,0 +1,1 @@
+<span class="calebasses" role="img" aria-label="{{ label }}">{% for full in icons %}{% if full %}{% include "_calebasse.html" %}{% else %}{% include "_calebasse.html" with empty=True %}{% endif %}{% endfor %}</span>

@@ -10,9 +10,22 @@ class CategoryRepository(BaseRepository[Category]):
     def model(self) -> type[Category]:
         return Category
 
-    def list_active_with_place_count(self):
-        """Catégories actives avec place_count (lieux publiés), le « nombreLieux » du diagramme."""
+    def with_place_count(self, queryset=None):
+        """Ajoute place_count (lieux publiés), le « nombreLieux » du diagramme."""
+        queryset = self.model.objects.all() if queryset is None else queryset
         published = Q(place_links__place__status=Place.Status.PUBLISHED)
-        return self.model.objects.filter(is_active=True).annotate(
+        return queryset.annotate(
             place_count=Count('place_links', filter=published),
         ).order_by(*self.model._meta.ordering)
+
+    def list_active_with_place_count(self):
+        return self.with_place_count(self.model.objects.filter(is_active=True))
+
+    def by_slugs(self, slugs, active_only: bool = True) -> dict[str, Category]:
+        queryset = self.model.objects.filter(slug__in=slugs)
+        if active_only:
+            queryset = queryset.filter(is_active=True)
+        return {category.slug: category for category in queryset}
+
+    def is_used(self, category) -> bool:
+        return category.place_links.exists()

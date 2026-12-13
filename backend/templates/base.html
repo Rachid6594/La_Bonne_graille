@@ -7,22 +7,42 @@
   <meta name="description" content="{% block description %}Les bons coins pour manger au Burkina Faso, sur une carte.{% endblock %}">
   <meta name="theme-color" content="#c45c26">
   {% block meta %}{% endblock %}
+  <script nonce="{{ csp_nonce }}">document.documentElement.classList.add('js')</script>
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
-  <header class="site-header">
-    <a class="brand" href="{% url 'core:home' %}">{{ site_name }}</a>
-    {% if app_download_url %}
-      <a class="btn btn-primary" href="{{ app_download_url }}" rel="noopener">Télécharger l'appli</a>
-    {% endif %}
+  {% url 'core:home' as home_url %}
+  <header class="site-header" data-header>
+    <div class="header-inner">
+      <a class="brand" href="{{ home_url }}" aria-label="{{ site_name }}, accueil">
+        {% include "_logo.html" %}
+        <span>Graille<b>Map</b></span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <a class="nav-link{% if request.path == home_url %} is-active{% endif %}" href="{{ home_url }}#carte">{% include "_nav_icons.html" with icon="carte" %}Carte</a>
+        <a class="nav-link" href="{{ home_url }}#lieux">{% include "_nav_icons.html" with icon="lieux" %}Lieux</a>
+        <a class="nav-link nav-cta" href="#appli">{% include "_nav_icons.html" with icon="appli" %}L'appli</a>
+      </nav>
+    </div>
   </header>
   <main>
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
+    {% block footer_app %}
+      <div class="footer-app reveal" id="appli">
+        {% if has_app_links %}
+          <p>Pour noter un lieu ou en proposer un nouveau, télécharge l'appli {{ site_name }}.</p>
+          {% include "_store_links.html" %}
+        {% else %}
+          <p>L'appli {{ site_name }} pour Android et iPhone arrive bientôt : c'est là qu'on pourra noter les lieux et en proposer.</p>
+        {% endif %}
+      </div>
+    {% endblock %}
     <p>Fond de carte : <a href="https://openfreemap.org" rel="noopener">OpenFreeMap</a>, données © <a href="https://www.openstreetmap.org/copyright" rel="noopener">contributeurs OpenStreetMap</a>.</p>
   </footer>
+  <script src="{% static 'js/site.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

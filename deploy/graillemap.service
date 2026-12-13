@@ -1,0 +1,20 @@
+# Service systemd de l'API Django (gunicorn). Copier dans /etc/systemd/system/ puis :
+#   systemctl daemon-reload && systemctl enable --now graillemap
+[Unit]
+Description=GrailleMap (Django, gunicorn)
+After=network.target postgresql.service
+
+[Service]
+User=graillemap
+Group=graillemap
+WorkingDirectory=/srv/graillemap/app/backend
+EnvironmentFile=/etc/graillemap.env
+ExecStart=/srv/graillemap/venv/bin/gunicorn config.wsgi:application \
+    --bind 127.0.0.1:8000 --workers 3 --timeout 60 --access-logfile - --error-logfile -
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=false
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

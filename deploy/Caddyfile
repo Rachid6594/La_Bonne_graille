@@ -1,0 +1,43 @@
+# Caddy : HTTPS automatique (Let's Encrypt), fichiers envoyés, backoffice, et le reste vers gunicorn.
+# Remplacer graillemap.bf par le vrai domaine. Copier dans /etc/caddy/Caddyfile puis : systemctl reload caddy
+
+graillemap.bf, www.graillemap.bf {
+	encode zstd gzip
+
+	# Réponses servies par Caddy lui-même (backoffice, photos). Django pose déjà ces en-têtes sur les
+	# siennes : « ? » ne les ajoute que s'ils manquent.
+	header {
+		?Strict-Transport-Security "max-age=31536000"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# Photos envoyées depuis l'appli (le dossier DJANGO_MEDIA_ROOT)
+	handle_path /media/* {
+		root * /srv/graillemap/media
+		header Cache-Control "public, max-age=2592000"
+		# Un fichier envoyé (icône SVG d'une catégorie) ouvert directement ne peut lancer aucun script.
+		header Content-Security-Policy "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+		file_server
+	}
+
+	# Backoffice React (build de backoffice/), application à page unique
+	redir /backoffice /backoffice/
+	handle_path /backoffice/* {
+		root * /srv/graillemap/backoffice
+		# Seuls les scripts du build sont exécutés. Styles en ligne acceptés : la bibliothèque des
+		# notifications (sonner) injecte une balise <style>.
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		header X-Frame-Options "DENY"
+		try_files {path} /index.html
+		file_server
+	}
+
+	# API, admin Django, site public. Les fichiers statiques sont servis par WhiteNoise.
+	handle {
+		request_body {
+			max_size 10MB
+		}
+		reverse_proxy 127.0.0.1:8000
+	}
+}

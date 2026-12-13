@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n static %}
+{% load graillemap l10n static %}
 
 {% block title %}{{ place.name }}, {{ place.city }} | {{ site_name }}{% endblock %}
 {% block description %}{{ summary }}{% endblock %}
@@ -12,7 +12,7 @@
   <meta property="og:description" content="{{ summary }}">
   <meta property="og:url" content="{{ request.build_absolute_uri }}">
   {% if photos %}
-    <meta property="og:image" content="{{ photos.0.url }}">
+    <meta property="og:image" content="{{ og_image }}">
     <meta name="twitter:card" content="summary_large_image">
   {% else %}
     <meta name="twitter:card" content="summary">
@@ -25,12 +25,15 @@
 
 {% block body_class %}page-place{% endblock %}
 
+{% block footer_app %}{% endblock %}
+
 {% block content %}
+<a class="back-link" href="{% url 'core:home' %}#carte">{% include "_nav_icons.html" with icon="retour" %}Retour à la carte</a>
 <article class="place">
   {% if photos %}
     <div class="gallery">
       {% for photo in photos %}
-        <img src="{{ photo.url }}" alt="{{ place.name }}, photo {{ forloop.counter }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
+        <img src="{{ photo.image.url }}" alt="{{ place.name }}, photo {{ forloop.counter }}" loading="{% if forloop.first %}eager{% else %}lazy{% endif %}">
       {% endfor %}
     </div>
   {% endif %}
@@ -39,21 +42,22 @@
     {% if categories %}
       <div class="tags">
         {% for category in categories %}
-          <span class="tag"><span class="dot" style="background: {{ category.color }}"></span>{{ category.name }}</span>
+          <span class="tag"><span class="dot" style="border-color: {{ category.color }}" aria-hidden="true"><img src="{{ category.icon_url }}" alt="" width="18" height="18"></span>{{ category.name }}</span>
         {% endfor %}
       </div>
     {% endif %}
     <h1>{{ place.name }}</h1>
     <p class="muted">{% if place.district %}{{ place.district }}, {% endif %}{{ place.city }}</p>
-    <p class="rating">
+    <div class="rating">
       {% if place.review_count %}
-        <span class="star" aria-hidden="true">★</span>
-        <strong>{{ place.average_rating|floatformat:1 }}</strong>/5 · {{ place.review_count }} avis
+        {% calebasses place.average_rating %}
+        <strong class="rating-word">{{ place.average_rating|rating_word }}</strong>
+        <span class="muted">{{ place.average_rating|floatformat:1 }}/5, {{ place.review_count }} avis</span>
       {% else %}
-        Pas encore d'avis
+        <span class="muted">Pas encore d'avis</span>
       {% endif %}
-      {% if place.price_label %}· {{ place.price_label }}{% endif %}
-    </p>
+      {% if place.price_label %}<span class="price">{{ place.price_label }}</span>{% endif %}
+    </div>
   </header>
 
   {% if place.description %}
@@ -80,23 +84,24 @@
     data-lat="{{ place.latitude|unlocalize }}"
     data-lng="{{ place.longitude|unlocalize }}"
     data-color="{{ marker_color }}"
+    data-icon="{{ marker_icon }}"
     aria-label="Position de {{ place.name }}"
   ></div>
 
   <section class="reviews" aria-labelledby="reviews-title">
     <h2 id="reviews-title">Avis</h2>
     {% for review in reviews %}
-      <article class="review">
+      <article class="review reveal">
         <header>
           <strong>{{ review.author.pseudo }}</strong>
-          <span class="review-rating" aria-label="{{ review.rating }} sur 5">{% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
+          <span class="review-rating">{% calebasses review.rating %}<span class="rating-word">{{ review.rating|rating_word }}</span></span>
           <time datetime="{{ review.created_at|date:'c' }}">{{ review.created_at|date:"j F Y" }}</time>
         </header>
         {% if review.comment %}<p>{{ review.comment|linebreaksbr }}</p>{% endif %}
         {% if review.photos.all %}
           <div class="review-photos">
             {% for photo in review.photos.all %}
-              <img src="{{ photo.url }}" alt="Photo de {{ review.author.pseudo }}" loading="lazy">
+              <img src="{{ photo.image.url }}" alt="Photo de {{ review.author.pseudo }}" loading="lazy">
             {% endfor %}
           </div>
         {% endif %}
@@ -106,11 +111,9 @@
     {% endfor %}
   </section>
 
-  <aside class="app-cta">
+  <aside class="app-cta reveal" id="appli">
     <p>Pour donner ton avis ou ajouter un lieu, utilise l'appli {{ site_name }}.</p>
-    {% if app_download_url %}
-      <a class="btn btn-primary" href="{{ app_download_url }}" rel="noopener">Télécharger l'appli</a>
-    {% endif %}
+    {% include "_store_links.html" %}
   </aside>
 </article>
 {% endblock %}

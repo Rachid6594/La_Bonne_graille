@@ -1,0 +1,6 @@
+{% if has_app_links %}
+  <div class="store-links">
+    {% if play_store_url %}<a class="btn btn-primary" href="{{ play_store_url }}" rel="noopener">Android : Google Play</a>{% endif %}
+    {% if app_store_url %}<a class="btn btn-primary" href="{{ app_store_url }}" rel="noopener">iPhone : App Store</a>{% endif %}
+  </div>
+{% endif %}

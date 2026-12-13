@@ -13,6 +13,15 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+/* Les ancres (#carte, #lieux, #appli) ne passent pas sous la barre collée en haut */
+[id] {
+  scroll-margin-top: 76px;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -32,23 +41,155 @@ a {
   color: var(--muted);
 }
 
-/* En-tête et pied de page */
+/* Barre de navigation : collée en haut sur toutes les pages, ombre dès qu'on défile (static/js/site.js) */
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(255, 253, 249, 0.86);
+  -webkit-backdrop-filter: saturate(1.6) blur(12px);
+  backdrop-filter: saturate(1.6) blur(12px);
+  border-bottom: 1px solid var(--line);
+  transition: box-shadow 0.25s ease, background-color 0.25s ease;
+  animation: header-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.site-header.is-scrolled {
+  background: rgba(255, 253, 249, 0.96);
+  box-shadow: 0 6px 24px -12px rgba(26, 23, 20, 0.35);
+}
+
+.header-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1.25rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0.6rem 1.25rem;
 }
 
 .brand {
-  font-size: 1.25rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--ink);
   text-decoration: none;
+}
+
+.brand b {
+  color: var(--accent);
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  transform-origin: 50% 90%;
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.brand:hover .brand-mark,
+.brand:focus-visible .brand-mark {
+  transform: translateY(-3px) rotate(-6deg);
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.nav-link svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  bottom: 0.25rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform 0.25s ease;
+}
+
+.nav-link:hover {
+  background: rgba(196, 92, 38, 0.08);
+  color: var(--accent-dark);
+}
+
+.nav-link:hover::after,
+.nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+.nav-link.is-active {
+  color: var(--accent-dark);
+}
+
+.nav-cta {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 14px -6px rgba(196, 92, 38, 0.9);
+}
+
+.nav-cta::after {
+  display: none;
+}
+
+.nav-cta:hover {
+  background: var(--accent-dark);
+  color: #fff;
+}
+
+/* Fil d'Ariane de la page d'un lieu */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+
+.back-link:hover {
+  color: var(--accent-dark);
+}
+
+.back-link:hover svg {
+  transform: translateX(-3px);
 }
 
 main {
@@ -60,10 +201,28 @@ main {
 }
 
 .site-footer {
-  padding: 1rem 1.25rem;
+  padding: 1.5rem 1.25rem;
   font-size: 0.8rem;
   color: var(--muted);
   text-align: center;
+}
+
+.footer-app {
+  max-width: 1100px;
+  margin: 0 auto 1rem;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+.footer-app p {
+  margin: 0 0 0.75rem;
+}
+
+.footer-app .store-links {
+  justify-content: center;
 }
 
 .site-footer a {
@@ -149,10 +308,72 @@ main {
 }
 
 .dot {
-  width: 0.65rem;
-  height: 0.65rem;
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--accent, #c45c26);
   border-radius: 50%;
+  background: #fff;
   flex-shrink: 0;
+}
+
+.dot img {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* Pastille d'un lieu sur la carte de sa page (même dessin que sur la carte d'accueil) */
+.pin {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 3px solid #c45c26;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pin img {
+  display: block;
+  width: 23px;
+  height: 23px;
+}
+
+/* Bouton 2D/3D et choix du fond dans les contrôles de la carte */
+.maplibregl-ctrl-group .view-toggle {
+  font: 700 12px/1 system-ui, sans-serif;
+  color: var(--ink);
+}
+
+.maplibregl-ctrl-group.basemap-switch {
+  display: flex;
+}
+
+.maplibregl-ctrl-group.basemap-switch button {
+  width: auto;
+  padding: 0 10px;
+  font: 600 12px/1 system-ui, sans-serif;
+  color: var(--ink);
+}
+
+.maplibregl-ctrl-group.basemap-switch button + button {
+  border-top: 0;
+  border-left: 1px solid #ddd;
+}
+
+.maplibregl-ctrl-group.basemap-switch button.is-active,
+.maplibregl-ctrl-group.basemap-switch button.is-active:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+.store-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 /* Carte */
@@ -227,6 +448,21 @@ main {
   margin-top: 0;
 }
 
+.places h2 .count {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  font-size: 0.9rem;
+}
+
 .places ul {
   list-style: none;
   padding: 0;
@@ -248,6 +484,12 @@ main {
 .places li a {
   font-weight: 600;
   color: var(--ink);
+  text-decoration: none;
+}
+
+.places li a:hover,
+.places li a:focus-visible {
+  color: var(--accent-dark);
 }
 
 .places li span {
@@ -290,8 +532,51 @@ main {
   margin: 0.25rem 0 0;
 }
 
-.rating .star {
-  color: var(--accent);
+/* Note en calebasses (templates/_calebasse.html, popup de la carte) */
+.calebasses {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.calebasse {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+}
+
+.rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.rating .calebasse {
+  width: 1.7em;
+  height: 1.7em;
+}
+
+.rating .rating-word {
+  font-size: 1.1rem;
+}
+
+.rating-word {
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+.price {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(26, 23, 20, 0.06);
+  font-size: 0.85rem;
+}
+
+.list-rating {
+  white-space: nowrap;
 }
 
 .place-description {
@@ -343,8 +628,10 @@ main {
 }
 
 .review-rating {
-  color: var(--accent);
-  letter-spacing: 1px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
 }
 
 .review time {
@@ -401,5 +688,129 @@ main {
 
   .places {
     padding: 1rem;
+  }
+}
+
+/* Animations : discrètes, coupées si le système demande moins de mouvement */
+
+@keyframes header-in {
+  from { transform: translateY(-100%); }
+  to { transform: none; }
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+.btn,
+.chip {
+  transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn:active,
+.chip:active {
+  transform: scale(0.96);
+}
+
+.chip:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px -10px rgba(26, 23, 20, 0.6);
+}
+
+.chip .dot img {
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.chip:hover .dot img,
+.chip.is-active .dot img {
+  transform: scale(1.18) rotate(-8deg);
+}
+
+.map-section,
+.place-header {
+  animation: rise-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+}
+
+.places li {
+  margin: 0 -0.6rem;
+  padding-left: 0.6rem;
+  padding-right: 0.6rem;
+  border-radius: 8px;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.places li:hover {
+  background: rgba(196, 92, 38, 0.06);
+  transform: translateX(4px);
+}
+
+.gallery img {
+  transition: transform 0.35s ease;
+}
+
+.gallery img:hover {
+  transform: scale(1.02);
+}
+
+/* Les calebasses se remplissent une à une à l'affichage de la note */
+.calebasses .calebasse:not(.calebasse-vide) {
+  animation: pop-in 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.calebasses .calebasse:nth-child(2) { animation-delay: 0.06s; }
+.calebasses .calebasse:nth-child(3) { animation-delay: 0.12s; }
+.calebasses .calebasse:nth-child(4) { animation-delay: 0.18s; }
+.calebasses .calebasse:nth-child(5) { animation-delay: 0.24s; }
+
+.maplibregl-popup-content {
+  border-radius: 12px;
+  animation: pop-in 0.25s ease-out both;
+}
+
+/* Apparition au défilement : seulement si site.js tourne (classe js posée sur <html>) */
+.js .reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.5s ease var(--reveal-delay, 0ms), transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) var(--reveal-delay, 0ms);
+}
+
+.js .reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 600px) {
+  .header-inner {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .nav-link {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .js .reveal {
+    opacity: 1;
+    transform: none;
   }
 }

@@ -23,10 +23,12 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # Champ temporaire sans index : sous PostgreSQL, un SlugField indexé reçoit aussi un index
+        # « _like », que le passage en unique=True tenterait de recréer sous le même nom.
         migrations.AddField(
             model_name='place',
             name='slug',
-            field=models.SlugField(blank=True, max_length=220, null=True),
+            field=models.SlugField(blank=True, db_index=False, max_length=220, null=True),
         ),
         migrations.RunPython(fill_slugs, migrations.RunPython.noop),
         migrations.AlterField(

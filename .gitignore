@@ -28,3 +28,8 @@ mobile/pubspec.lock
 # Env
 .env
 .env.*
+!.env.example
+
+# Django
+backend/staticfiles/
+backend/media/

@@ -6,3 +6,6 @@ class AccountsConfig(AppConfig):
     name = 'apps.accounts'
     label = 'accounts'
     verbose_name = 'Comptes'
+
+    def ready(self):
+        from apps.accounts import checks, signals  # noqa: F401  (contrôles et receivers)

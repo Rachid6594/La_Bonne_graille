@@ -7,6 +7,114 @@ import * as maplibregl from 'maplibre-gl';
 
 var BUILDINGS_LAYER_ID = 'graillemap-buildings-3d';
 var PITCH_3D = 55;
+var PIN_SIZE = 34; // pixels CSS
+var COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+var DEFAULT_COLOR = '#c45c26';
+
+function safeColor(color) {
+  return COLOR_PATTERN.test(color) ? color : DEFAULT_COLOR;
+}
+
+// Icônes SVG des catégories, chargées une seule fois chacune.
+var iconCache = {};
+function loadIcon(url) {
+  if (!iconCache[url]) {
+    iconCache[url] = new Promise(function (resolve) {
+      var image = new Image();
+      image.onload = function () { resolve(image); };
+      image.onerror = function () { resolve(null); };
+      image.src = url;
+    });
+  }
+  return iconCache[url];
+}
+
+// Pastille ronde : fond blanc, anneau de la couleur de la catégorie, icône SVG au centre.
+function drawPin(color, icon, pixelRatio) {
+  var size = PIN_SIZE * pixelRatio;
+  var canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  var ctx = canvas.getContext('2d');
+  var radius = size / 2 - 2 * pixelRatio;
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, radius, 0, 2 * Math.PI);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 3 * pixelRatio;
+  ctx.strokeStyle = safeColor(color);
+  ctx.stroke();
+  if (icon) {
+    var side = size * 0.68;
+    ctx.drawImage(icon, (size - side) / 2, (size - side) / 2, side, side);
+  }
+  return ctx.getImageData(0, 0, size, size);
+}
+
+// Les images « pin|couleur|adresse de l'icône » sont créées à la demande, une fois par combinaison.
+// MapLibre 6 : seul le « resolver » peut fournir une image manquante (l'événement styleimagemissing ne le peut plus).
+// Il est synchrone : on pose d'abord l'anneau seul, puis l'icône une fois le SVG chargé.
+function registerPinImages(map) {
+  map.setMissingStyleImageResolver(function (id) {
+    if (id.indexOf('pin|') !== 0 || map.hasImage(id)) return;
+    var parts = id.split('|');
+    var color = parts[1];
+    var url = parts.slice(2).join('|');
+    var ratio = Math.min(Math.ceil(window.devicePixelRatio || 1), 3);
+    map.addImage(id, drawPin(color, null, ratio), { pixelRatio: ratio });
+    if (!url) return;
+    loadIcon(url).then(function (icon) {
+      if (icon && map.hasImage(id)) map.updateImage(id, drawPin(color, icon, ratio));
+    });
+  });
+}
+
+var SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Note GrailleMap : mêmes mots que apps/core/templatetags/graillemap.py, de 1 à 5.
+var RATING_WORDS = ['À éviter', 'Bof', 'Correct', 'Très bon', 'Ça graille\u00a0!'];
+
+function ratingWord(value) {
+  var level = Math.min(Math.max(Math.round(value), 1), 5);
+  return RATING_WORDS[level - 1];
+}
+
+// Calebasse pleine, même dessin que templates/_calebasse.html.
+var CALEBASSE = [
+  ['path', { d: 'M9.5 2.6c-1 1.1 1 1.9 0 3.2M14.5 2.6c-1 1.1 1 1.9 0 3.2', stroke: '#c9b6a2', 'stroke-width': '1.4', 'stroke-linecap': 'round', fill: 'none' }],
+  ['path', { d: 'M4.6 11.5c.5-2.9 3.6-4.8 7.4-4.8s6.9 1.9 7.4 4.8z', fill: '#f2a32c' }],
+  ['circle', { cx: '9.4', cy: '9.6', r: '1', fill: '#c45c26' }],
+  ['circle', { cx: '14.2', cy: '9.1', r: '.85', fill: '#5f9b45' }],
+  ['path', { d: 'M2.5 11.5h19c0 5-4.3 9-9.5 9s-9.5-4-9.5-9z', fill: '#a0602a' }],
+  ['path', { d: 'M5 14c1.8 1.1 4.3 1.7 7 1.7s5.2-.6 7-1.7', stroke: '#c98a4b', 'stroke-width': '1.2', fill: 'none', 'stroke-linecap': 'round' }]
+];
+
+function calebasseIcon() {
+  var svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'calebasse');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  CALEBASSE.forEach(function (shape) {
+    var node = document.createElementNS(SVG_NS, shape[0]);
+    Object.keys(shape[1]).forEach(function (name) { node.setAttribute(name, shape[1][name]); });
+    svg.appendChild(node);
+  });
+  return svg;
+}
+
+function pinElement(color, icon) {
+  var element = document.createElement('div');
+  element.className = 'pin';
+  element.style.borderColor = safeColor(color);
+  if (icon) {
+    var image = document.createElement('img');
+    image.src = icon;
+    image.alt = '';
+    element.appendChild(image);
+  }
+  element.setAttribute('aria-hidden', 'true');
+  return element;
+}
 
 function firstSymbolLayerId(map) {
   var layers = map.getStyle().layers;
@@ -41,6 +149,239 @@ function ensureBuildings3d(map) {
   return [BUILDINGS_LAYER_ID];
 }
 
+/*
+ * Vue de la carte : un fond (Plan, Relief, Satellite) et un mode (2D ou 3D), combinables.
+ * La boussole de MapLibre remettait la carte à plat sans pouvoir revenir en 3D : elle est remplacée
+ * par un vrai interrupteur 2D/3D. Tous les boutons suivent l'état réel, même quand on incline la
+ * carte à la main.
+ *   2D : carte à plat ; Relief ajoute l'ombrage du terrain, Satellite les images aériennes.
+ *   3D : carte inclinée ; Plan et Relief montrent les bâtiments en volume, Relief et Satellite
+ *        posent la carte sur le terrain.
+ */
+var PITCH_THRESHOLD = 10; // en dessous, la carte est considérée à plat
+var TERRAIN_EXAGGERATION = 1.5;
+var BASEMAP_STORAGE_KEY = 'graillemap.fond';
+var SATELLITE_SOURCE = 'graillemap-satellite';
+var SATELLITE_LAYER = 'graillemap-satellite';
+var HILLSHADE_SOURCE = 'graillemap-hillshade';
+var HILLSHADE_LAYER = 'graillemap-hillshade';
+var TERRAIN_SOURCE = 'graillemap-terrain';
+
+// Adresses des tuiles Relief et Satellite (réglages Django, balise <script id="map-config">).
+var MAP_CONFIG = (function () {
+  var node = document.getElementById('map-config');
+  if (!node) return {};
+  try {
+    return JSON.parse(node.textContent) || {};
+  } catch (error) {
+    return {};
+  }
+})();
+
+var BASEMAPS = [
+  { id: 'plan', label: 'Plan', available: true },
+  { id: 'relief', label: 'Relief', available: Boolean(MAP_CONFIG.terrainTiles) },
+  { id: 'satellite', label: 'Satellite', available: Boolean(MAP_CONFIG.satelliteTiles) }
+].filter(function (basemap) { return basemap.available; });
+
+function storedBasemap() {
+  var id = null;
+  try {
+    id = window.localStorage.getItem(BASEMAP_STORAGE_KEY);
+  } catch (error) {
+    // stockage indisponible (navigation privée) : fond par défaut
+  }
+  return BASEMAPS.some(function (basemap) { return basemap.id === id; }) ? id : 'plan';
+}
+
+function storeBasemap(id) {
+  try {
+    window.localStorage.setItem(BASEMAP_STORAGE_KEY, id);
+  } catch (error) {
+    // sans importance : le choix ne sera simplement pas retenu
+  }
+}
+
+// Première couche de routes ou de bâtiments : l'ombrage du relief passe dessous.
+function firstLayerAbove(map, sourceLayers) {
+  var layers = map.getStyle().layers;
+  for (var i = 0; i < layers.length; i++) {
+    if (sourceLayers.indexOf(layers[i]['source-layer']) !== -1 || layers[i].type === 'symbol') {
+      return layers[i].id;
+    }
+  }
+  return undefined;
+}
+
+// Ajoute les sources et couches des fonds Relief et Satellite, masquées au départ.
+function addBasemapLayers(map) {
+  if (MAP_CONFIG.satelliteTiles && !map.getSource(SATELLITE_SOURCE)) {
+    map.addSource(SATELLITE_SOURCE, {
+      type: 'raster',
+      tiles: [MAP_CONFIG.satelliteTiles],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: MAP_CONFIG.satelliteAttribution
+    });
+    // Sous les noms de rues et de quartiers, qui restent lisibles par-dessus les images.
+    map.addLayer({
+      id: SATELLITE_LAYER,
+      type: 'raster',
+      source: SATELLITE_SOURCE,
+      layout: { visibility: 'none' }
+    }, firstSymbolLayerId(map));
+  }
+  if (MAP_CONFIG.terrainTiles && !map.getSource(TERRAIN_SOURCE)) {
+    // Deux sources identiques : MapLibre conseille de ne pas partager celle du terrain et de l'ombrage.
+    var dem = {
+      type: 'raster-dem',
+      tiles: [MAP_CONFIG.terrainTiles],
+      tileSize: 256,
+      maxzoom: 15,
+      encoding: 'terrarium',
+      attribution: MAP_CONFIG.terrainAttribution
+    };
+    map.addSource(HILLSHADE_SOURCE, dem);
+    map.addSource(TERRAIN_SOURCE, Object.assign({}, dem));
+    map.addLayer({
+      id: HILLSHADE_LAYER,
+      type: 'hillshade',
+      source: HILLSHADE_SOURCE,
+      layout: { visibility: 'none' },
+      paint: {
+        'hillshade-exaggeration': 0.6,
+        'hillshade-shadow-color': '#5a4632',
+        'hillshade-highlight-color': '#fffaf0'
+      }
+    }, firstLayerAbove(map, ['transportation', 'building']));
+  }
+}
+
+function createMapView(map, pitch3d) {
+  var state = { basemap: storedBasemap(), threeD: map.getPitch() > PITCH_THRESHOLD };
+  var buildingLayers = [];
+  var ready = false;
+  var listeners = [];
+
+  function setVisible(layerId, visible) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
+  }
+
+  function apply() {
+    if (!ready) return;
+    var satellite = state.basemap === 'satellite';
+    setVisible(SATELLITE_LAYER, satellite);
+    setVisible(HILLSHADE_LAYER, state.basemap === 'relief');
+    // En satellite, les toits sont déjà sur les images : pas de bâtiments en volume.
+    buildingLayers.forEach(function (layerId) { setVisible(layerId, state.threeD && !satellite); });
+    var wantTerrain = state.threeD && state.basemap !== 'plan' && Boolean(map.getSource(TERRAIN_SOURCE));
+    if (wantTerrain && !map.getTerrain()) {
+      map.setTerrain({ source: TERRAIN_SOURCE, exaggeration: TERRAIN_EXAGGERATION });
+    } else if (!wantTerrain && map.getTerrain()) {
+      map.setTerrain(null);
+    }
+  }
+
+  function notify() {
+    listeners.forEach(function (render) { render(state); });
+  }
+
+  // « pitch » est émis pendant l'inclinaison : la vue suit sans attendre la fin du mouvement.
+  map.on('pitch', function () {
+    var threeD = map.getPitch() > PITCH_THRESHOLD;
+    if (threeD === state.threeD) return;
+    state.threeD = threeD;
+    apply();
+    notify();
+  });
+
+  return {
+    // À appeler au chargement du style, avec les couches de bâtiments en volume.
+    ready: function (layerIds) {
+      addBasemapLayers(map);
+      buildingLayers = layerIds;
+      ready = true;
+      apply();
+    },
+    toggle3d: function () {
+      var to3d = !state.threeD;
+      var bearing = map.getBearing();
+      map.easeTo({
+        pitch: to3d ? pitch3d : 0,
+        bearing: to3d ? (Math.abs(bearing) < 1 ? -15 : bearing) : 0,
+        duration: 800
+      });
+    },
+    setBasemap: function (id) {
+      if (id === state.basemap) return;
+      state.basemap = id;
+      storeBasemap(id);
+      apply();
+      notify();
+    },
+    // render(state) met à jour un bouton : appelé tout de suite puis à chaque changement.
+    subscribe: function (render) {
+      listeners.push(render);
+      render(state);
+    }
+  };
+}
+
+function control(container) {
+  return {
+    onAdd: function () { return container; },
+    onRemove: function () { container.remove(); }
+  };
+}
+
+// Bouton 2D/3D placé dans les contrôles de la carte, sous le zoom.
+function viewToggleControl(view) {
+  var container = document.createElement('div');
+  container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'view-toggle';
+  button.addEventListener('click', view.toggle3d);
+  container.appendChild(button);
+  view.subscribe(function (state) {
+    button.textContent = state.threeD ? '2D' : '3D';
+    button.title = state.threeD ? 'Passer en vue 2D' : 'Passer en vue 3D';
+    button.setAttribute('aria-label', button.title);
+  });
+  return control(container);
+}
+
+// Choix du fond : Plan, Relief, Satellite (ceux dont les tuiles sont configurées).
+function basemapControl(view) {
+  var container = document.createElement('div');
+  container.className = 'maplibregl-ctrl maplibregl-ctrl-group basemap-switch';
+  container.setAttribute('role', 'group');
+  container.setAttribute('aria-label', 'Fond de carte');
+  var buttons = BASEMAPS.map(function (basemap) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = basemap.label;
+    button.dataset.basemap = basemap.id;
+    button.addEventListener('click', function () { view.setBasemap(basemap.id); });
+    container.appendChild(button);
+    return button;
+  });
+  view.subscribe(function (state) {
+    buttons.forEach(function (button) {
+      var active = button.dataset.basemap === state.basemap;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+  });
+  return control(container);
+}
+
+function addNavigation(map, view) {
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+  map.addControl(viewToggleControl(view));
+  if (BASEMAPS.length > 1) map.addControl(basemapControl(view), 'top-left');
+}
+
 function showMessage(container, text) {
   var message = document.createElement('p');
   message.className = 'map-message';
@@ -62,14 +403,23 @@ function popupContent(props) {
   var where = [props.district, props.city].filter(Boolean).join(', ');
   var meta = document.createElement('p');
   meta.className = 'popup-meta';
-  meta.textContent = [props.category_name, where].filter(Boolean).join(' · ');
+  meta.textContent = [props.category_name, where].filter(Boolean).join(', ');
   root.appendChild(meta);
 
   var rating = document.createElement('p');
   rating.className = 'popup-rating';
-  rating.textContent = props.review_count
-    ? '★ ' + String(props.rating).replace('.', ',') + '/5 (' + props.review_count + ' avis)'
-    : "Pas encore d'avis";
+  if (props.review_count) {
+    rating.appendChild(calebasseIcon());
+    var word = document.createElement('strong');
+    word.className = 'rating-word';
+    word.textContent = ' ' + ratingWord(props.rating);
+    rating.appendChild(word);
+    rating.appendChild(document.createTextNode(
+      ', ' + String(props.rating).replace('.', ',') + '/5 (' + props.review_count + ' avis)'
+    ));
+  } else {
+    rating.textContent = "Pas encore d'avis";
+  }
   root.appendChild(rating);
 
   return root;
@@ -85,14 +435,15 @@ function initHomeMap(container) {
     bearing: -15,
     maxPitch: 70
   });
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
+  var view = createMapView(map, PITCH_3D);
+  addNavigation(map, view);
   map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }));
 
   var allPlaces = { type: 'FeatureCollection', features: [] };
-  var buildingLayers = [];
+  registerPinImages(map);
 
   map.on('load', function () {
-    buildingLayers = ensureBuildings3d(map);
+    view.ready(ensureBuildings3d(map));
 
     map.addSource('places', {
       type: 'geojson',
@@ -128,14 +479,13 @@ function initHomeMap(container) {
     });
     map.addLayer({
       id: 'places',
-      type: 'circle',
+      type: 'symbol',
       source: 'places',
       filter: ['!', ['has', 'point_count']],
-      paint: {
-        'circle-color': ['get', 'color'],
-        'circle-radius': 9,
-        'circle-stroke-width': 2.5,
-        'circle-stroke-color': '#ffffff'
+      layout: {
+        'icon-image': ['concat', 'pin|', ['get', 'color'], '|', ['get', 'icon']],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true
       }
     });
     map.addLayer({
@@ -148,7 +498,7 @@ function initHomeMap(container) {
         'text-field': ['get', 'name'],
         'text-font': ['Noto Sans Regular'],
         'text-size': 12,
-        'text-offset': [0, 1.3],
+        'text-offset': [0, 1.6],
         'text-anchor': 'top'
       },
       paint: { 'text-color': '#1a1714', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }
@@ -214,16 +564,13 @@ function initHomeMap(container) {
     });
   });
 
+  // Bouton au-dessus de la carte : il affiche la vue vers laquelle il bascule.
   var toggle = document.getElementById('toggle-3d');
   if (toggle) {
-    toggle.addEventListener('click', function () {
-      var to3d = toggle.getAttribute('aria-pressed') !== 'true';
-      toggle.setAttribute('aria-pressed', String(to3d));
-      toggle.textContent = to3d ? 'Vue 2D' : 'Vue 3D';
-      buildingLayers.forEach(function (layerId) {
-        map.setLayoutProperty(layerId, 'visibility', to3d ? 'visible' : 'none');
-      });
-      map.easeTo({ pitch: to3d ? PITCH_3D : 0, bearing: to3d ? -15 : 0, duration: 800 });
+    toggle.addEventListener('click', view.toggle3d);
+    view.subscribe(function (state) {
+      toggle.setAttribute('aria-pressed', String(state.threeD));
+      toggle.textContent = state.threeD ? 'Vue 2D' : 'Vue 3D';
     });
   }
 }
@@ -238,9 +585,12 @@ function initPlaceMap(container) {
     pitch: 50,
     cooperativeGestures: true
   });
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
-  map.on('load', function () { ensureBuildings3d(map); });
-  new maplibregl.Marker({ color: container.dataset.color }).setLngLat(center).addTo(map);
+  var view = createMapView(map, 50);
+  addNavigation(map, view);
+  map.on('load', function () { view.ready(ensureBuildings3d(map)); });
+  new maplibregl.Marker({ element: pinElement(container.dataset.color, container.dataset.icon) })
+    .setLngLat(center)
+    .addTo(map);
 }
 
 var homeMap = document.getElementById('map');

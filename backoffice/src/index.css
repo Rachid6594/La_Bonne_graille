@@ -2,11 +2,15 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/bricolage-grotesque";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-heading: 'Bricolage Grotesque Variable', 'Geist Variable', sans-serif;
+    --color-success: var(--success);
+    --color-mil: var(--mil);
+    --color-mil-foreground: var(--mil-foreground);
     --font-sans: 'Geist Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -48,39 +52,47 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Palette du backoffice : celle de GrailleMap (backend/static/css/main.css).
+ * Fond crème, encre brune, orange GrailleMap pour les actions, mil pour ce qui attend une action,
+ * vert pour ce qui est publié, rouge pour masquer, rejeter ou supprimer.
+ */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --background: #f6f3ee;
+    --foreground: #1a1714;
+    --card: #fffdf9;
+    --card-foreground: #1a1714;
+    --popover: #fffdf9;
+    --popover-foreground: #1a1714;
+    --primary: #c45c26;
+    --primary-foreground: #ffffff;
+    --secondary: #efe9e0;
+    --secondary-foreground: #1a1714;
+    --muted: #efe9e0;
+    --muted-foreground: #6b635a;
+    --accent: #f7e7dc;
+    --accent-foreground: #a24a1d;
+    --destructive: #b42318;
+    --success: #2f7d4f;
+    --mil: #f2a32c;
+    --mil-foreground: #4a2f00;
+    --border: #e6dfd4;
+    --input: #dbd2c5;
+    --ring: #c45c26;
+    --chart-1: #c45c26;
+    --chart-2: #f2a32c;
+    --chart-3: #2f7d4f;
+    --chart-4: #2a9d8f;
+    --chart-5: #6b635a;
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar: #1a1714;
+    --sidebar-foreground: #d9d0c5;
+    --sidebar-primary: #c45c26;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #2c2621;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #2f2924;
+    --sidebar-ring: #f2a32c;
 }
 
 .dark {
@@ -126,5 +138,8 @@
     }
   html {
     @apply font-sans;
+    }
+  h1, h2, h3 {
+    @apply font-heading;
     }
 }

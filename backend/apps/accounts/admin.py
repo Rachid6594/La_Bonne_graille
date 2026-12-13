@@ -3,6 +3,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 
 from apps.accounts.models import AuthIdentity, User
+from apps.core.forms import ProcessedImageForm
 
 
 class UserCreationAdminForm(AdminUserCreationForm):
@@ -11,7 +12,10 @@ class UserCreationAdminForm(AdminUserCreationForm):
         fields = ('pseudo', 'email')
 
 
-class UserChangeAdminForm(UserChangeForm):
+class UserChangeAdminForm(ProcessedImageForm, UserChangeForm):
+    image_field = 'avatar'
+    image_max_side = 512
+
     class Meta:
         model = User
         fields = '__all__'
@@ -36,7 +40,7 @@ class UserAdmin(BaseUserAdmin):
 
     fieldsets = (
         (None, {'fields': ('pseudo', 'email', 'password')}),
-        ('Profil', {'fields': ('avatar_url', 'notifications_enabled')}),
+        ('Profil', {'fields': ('avatar', 'avatar_url', 'notifications_enabled')}),
         ('Droits', {'fields': ('role', 'is_active', 'is_superuser', 'groups', 'user_permissions')}),
         ('Dates', {'fields': ('last_login', 'created_at')}),
     )

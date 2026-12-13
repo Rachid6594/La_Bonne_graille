@@ -1,17 +1,26 @@
 from django.conf import settings
+from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.text import Truncator
 
+from apps.core.icons import DEFAULT_ICON, library_icon_url
 from apps.core.services import CategoryService, PlaceService, ReviewService
 
 
+HOME_PLACES_PER_PAGE = 30
+
+
 def home(request):
-    """Carte des lieux. Les vues passent par les services, jamais par l'ORM directement."""
+    """
+    Carte des lieux. Les vues passent par les services, jamais par l'ORM directement.
+    La carte lit tous les points via le GeoJSON ; la liste « Tous les lieux » est paginée (?page=).
+    """
     lat, lng = settings.MAP_DEFAULT_CENTER
+    places = Paginator(PlaceService().list_places(published_only=True), HOME_PLACES_PER_PAGE)
     return render(request, 'core/home.html', {
-        'places': PlaceService().list_places(published_only=True),
+        'places': places.get_page(request.GET.get('page')),
         'categories': CategoryService().list_for_filters(),
         'map_lat': lat,
         'map_lng': lng,
@@ -26,13 +35,17 @@ def place_page(request, slug: str):
 
     links = list(place.category_links.all())
     primary = next((link.category for link in links if link.is_primary), None)
+    photos = list(place.photos.all())
     return render(request, 'core/place_detail.html', {
         'place': place,
         'categories': [link.category for link in links],
-        'photos': list(place.photos.all()),
+        'photos': photos,
+        # L'aperçu WhatsApp/Facebook exige une adresse complète.
+        'og_image': request.build_absolute_uri(photos[0].image.url) if photos else '',
         'reviews': ReviewService().list_published_for_place(place),
         'summary': _place_summary(place, primary),
         'marker_color': primary.color if primary else settings.MAP_DEFAULT_MARKER_COLOR,
+        'marker_icon': primary.icon_url if primary else library_icon_url(DEFAULT_ICON),
         'directions_url': (
             'https://www.openstreetmap.org/directions'
             f'?route=%3B{place.latitude}%2C{place.longitude}#map=17/{place.latitude}/{place.longitude}'
@@ -42,7 +55,8 @@ def place_page(request, slug: str):
 
 def robots_txt(request):
     sitemap_url = request.build_absolute_uri(reverse('sitemap'))
-    lines = ['User-agent: *', 'Disallow: /admin/', 'Disallow: /api/', f'Sitemap: {sitemap_url}']
+    # L'adresse de l'admin Django n'est pas listée : en production elle doit rester inconnue.
+    lines = ['User-agent: *', 'Disallow: /api/', f'Sitemap: {sitemap_url}']
     return HttpResponse('\n'.join(lines) + '\n', content_type='text/plain')
 
 

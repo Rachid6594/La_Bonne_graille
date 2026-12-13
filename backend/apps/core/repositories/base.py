@@ -25,9 +25,17 @@ class BaseRepository(ABC, Generic[ModelT]):
         return self.model.objects.create(**kwargs)
 
     def update(self, instance: ModelT, **kwargs) -> ModelT:
+        if not kwargs:
+            return instance
         for key, value in kwargs.items():
             setattr(instance, key, value)
-        instance.save(update_fields=list(kwargs.keys()) or None)
+        fields = list(kwargs)
+        # Les champs auto_now (updated_at) ne sont enregistrés que s'ils figurent dans update_fields.
+        fields += [
+            field.name for field in instance._meta.concrete_fields
+            if getattr(field, 'auto_now', False) and field.name not in fields
+        ]
+        instance.save(update_fields=fields)
         return instance
 
     def delete(self, instance: ModelT) -> None:

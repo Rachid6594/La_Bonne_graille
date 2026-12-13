@@ -1,6 +1,9 @@
 from django.conf import settings
 from django.contrib import admin, messages
+from django.contrib.gis.admin import GISModelAdmin
+from django.utils.html import format_html
 
+from apps.core.forms import CategoryForm, ProcessedImageForm
 from apps.core.models import (
     Category,
     Favorite,
@@ -13,16 +16,22 @@ from apps.core.models import (
     ReviewPhoto,
 )
 from apps.core.repositories import ReviewRepository
-from apps.core.services import ReviewService
+from apps.core.services import ReportService, ReviewService
 
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('name', 'slug', 'sticker', 'color', 'display_order', 'is_active')
+    form = CategoryForm
+    list_display = ('icon_preview', 'name', 'slug', 'color', 'display_order', 'is_active')
+    list_display_links = ('icon_preview', 'name')
     list_editable = ('display_order', 'is_active')
     list_filter = ('is_active',)
     search_fields = ('name', 'slug')
     prepopulated_fields = {'slug': ('name',)}
+
+    @admin.display(description='icône')
+    def icon_preview(self, category):
+        return format_html('<img src="{}" alt="" width="28" height="28">', category.icon_url)
 
 
 class PlaceCategoryInline(admin.TabularInline):
@@ -32,11 +41,18 @@ class PlaceCategoryInline(admin.TabularInline):
 
 class PlacePhotoInline(admin.TabularInline):
     model = PlacePhoto
+    form = ProcessedImageForm
     extra = 0
 
 
 @admin.register(Place)
-class PlaceAdmin(admin.ModelAdmin):
+class PlaceAdmin(GISModelAdmin):
+    # Carte OpenStreetMap pour placer le point, centrée sur Ouagadougou.
+    gis_widget_kwargs = {'attrs': {
+        'default_lat': settings.MAP_DEFAULT_CENTER[0],
+        'default_lon': settings.MAP_DEFAULT_CENTER[1],
+        'default_zoom': settings.MAP_DEFAULT_ZOOM,
+    }}
     list_display = ('name', 'city', 'district', 'status', 'price_level', 'created_at')
     list_filter = ('status', 'city', 'categories')
     search_fields = ('name', 'address', 'district', 'city')
@@ -56,6 +72,7 @@ class PlaceAdmin(admin.ModelAdmin):
 
 class ReviewPhotoInline(admin.TabularInline):
     model = ReviewPhoto
+    form = ProcessedImageForm
     extra = 0
 
 
@@ -113,20 +130,20 @@ class FavoriteAdmin(admin.ModelAdmin):
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):
     list_display = ('reason', 'place', 'review', 'reporter', 'status', 'created_at')
-    list_filter = ('status',)
-    search_fields = ('reason', 'details')
+    list_filter = ('status', 'reason')
+    search_fields = ('details', 'reporter__pseudo', 'place__name')
     autocomplete_fields = ('reporter', 'place', 'review')
     actions = ['hide_reported_reviews', 'reject']
 
     @admin.action(description='Masquer les avis visés')
     def hide_reported_reviews(self, request, queryset):
-        reviews = Review.objects.filter(reports__in=queryset).distinct()
-        count = ReviewService().hide_reviews(reviews)
+        count = ReviewService().hide_reported(queryset)
         self.message_user(request, f'{count} avis masqué(s).', messages.SUCCESS)
 
     @admin.action(description='Rejeter les signalements sélectionnés')
     def reject(self, request, queryset):
-        queryset.update(status=Report.Status.REJECTED)
+        count = ReportService().reject_open(queryset)
+        self.message_user(request, f'{count} signalement(s) rejeté(s).', messages.SUCCESS)
 
 
 @admin.register(Offer)

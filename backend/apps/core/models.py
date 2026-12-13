@@ -1,11 +1,14 @@
 import uuid
 
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.contrib.gis.db import models as gis_models
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Q
 from django.urls import reverse
 from django.utils.text import slugify
+
+from apps.core.icons import DEFAULT_ICON, library_icon_url
 
 
 class UUIDModel(models.Model):
@@ -15,18 +18,43 @@ class UUIDModel(models.Model):
         abstract = True
 
 
+# Les images envoyées sont recompressées en JPEG (voir apps/core/images.py), d'où l'extension fixe.
+def category_image_upload_to(instance, filename: str) -> str:
+    return f'categories/{uuid.uuid4().hex}.jpg'
+
+
+def category_icon_upload_to(instance, filename: str) -> str:
+    return f'categories/icones/{uuid.uuid4().hex}.svg'
+
+
+def place_photo_upload_to(instance, filename: str) -> str:
+    return f'places/{instance.place_id}/{uuid.uuid4().hex}.jpg'
+
+
+def review_photo_upload_to(instance, filename: str) -> str:
+    return f'reviews/{instance.review_id}/{uuid.uuid4().hex}.jpg'
+
+
 class Category(UUIDModel):
     """Categorie. Le nombre de lieux est calculé, il n'est pas stocké."""
 
     name = models.CharField('nom', max_length=100)
     slug = models.SlugField(unique=True)
-    sticker = models.CharField(max_length=100, help_text='Icône affichée sur la carte.')
+    icon = models.CharField(
+        'icône', max_length=40, default=DEFAULT_ICON,
+        help_text="Icône de la bibliothèque (fichiers de static/icons/categories/), affichée sur la carte.",
+    )
+    icon_file = models.FileField(
+        'icône personnalisée (SVG)', upload_to=category_icon_upload_to, blank=True,
+        validators=[FileExtensionValidator(['svg'])],
+        help_text="Remplace l'icône de la bibliothèque. Le fichier est nettoyé à l'envoi.",
+    )
     color = models.CharField(
         'couleur',
         max_length=7,
         validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$', 'Format attendu : #RRGGBB.')],
     )
-    image_url = models.URLField("image de l'accueil", max_length=500, blank=True)
+    image = models.ImageField("image de l'accueil", upload_to=category_image_upload_to, blank=True)
     display_order = models.PositiveIntegerField("ordre d'affichage", default=0)
     is_active = models.BooleanField('active', default=True)
 
@@ -37,6 +65,11 @@ class Category(UUIDModel):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def icon_url(self) -> str:
+        """Adresse de l'icône (relative au site) : le SVG envoyé, sinon celui de la bibliothèque."""
+        return self.icon_file.url if self.icon_file else library_icon_url(self.icon)
 
 
 class Place(UUIDModel):
@@ -54,14 +87,8 @@ class Place(UUIDModel):
         help_text="Partie de l'adresse web du lieu. Générée depuis le nom si vide.",
     )
     description = models.TextField(blank=True)
-    latitude = models.DecimalField(
-        max_digits=9, decimal_places=6,
-        validators=[MinValueValidator(-90), MaxValueValidator(90)],
-    )
-    longitude = models.DecimalField(
-        max_digits=9, decimal_places=6,
-        validators=[MinValueValidator(-180), MaxValueValidator(180)],
-    )
+    # Point PostGIS (longitude, latitude) en type geography : les distances sont en mètres.
+    location = gis_models.PointField('position', geography=True, srid=4326)
     address = models.CharField('adresse', max_length=255, blank=True)
     district = models.CharField('quartier', max_length=100, blank=True)
     city = models.CharField('ville', max_length=100)
@@ -102,6 +129,14 @@ class Place(UUIDModel):
     PRICE_LABELS = {1: 'Petit prix', 2: 'Prix moyen', 3: 'Prix élevé'}
 
     @property
+    def latitude(self) -> float:
+        return self.location.y
+
+    @property
+    def longitude(self) -> float:
+        return self.location.x
+
+    @property
     def price_label(self) -> str:
         return self.PRICE_LABELS.get(self.price_level, '')
 
@@ -123,7 +158,7 @@ class Place(UUIDModel):
 
 
 class PlaceCategory(models.Model):
-    """LieuCategorie. La catégorie principale donne le sticker affiché sur la carte."""
+    """LieuCategorie. La catégorie principale donne l'icône et la couleur du lieu sur la carte."""
 
     place = models.ForeignKey(Place, on_delete=models.CASCADE, related_name='category_links')
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='place_links')
@@ -145,7 +180,7 @@ class PlaceCategory(models.Model):
 
 class PlacePhoto(UUIDModel):
     place = models.ForeignKey(Place, on_delete=models.CASCADE, related_name='photos')
-    url = models.URLField(max_length=500)
+    image = models.ImageField(upload_to=place_photo_upload_to)
     order = models.PositiveIntegerField('ordre', default=0)
     created_at = models.DateTimeField('créé le', auto_now_add=True)
 
@@ -192,7 +227,7 @@ class Review(UUIDModel):
 
 class ReviewPhoto(UUIDModel):
     review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name='photos')
-    url = models.URLField(max_length=500)
+    image = models.ImageField(upload_to=review_photo_upload_to)
     order = models.PositiveIntegerField('ordre', default=0)
     created_at = models.DateTimeField('créé le', auto_now_add=True)
 
@@ -226,10 +261,17 @@ class Report(UUIDModel):
         RESOLVED = 'RESOLVED', 'Traité'
         REJECTED = 'REJECTED', 'Rejeté'
 
+    class Reason(models.TextChoices):
+        CLOSED = 'CLOSED', 'Lieu fermé'
+        WRONG_INFO = 'WRONG_INFO', 'Informations fausses'
+        INAPPROPRIATE = 'INAPPROPRIATE', 'Contenu inapproprié'
+        SPAM = 'SPAM', 'Spam ou publicité'
+        OTHER = 'OTHER', 'Autre'
+
     reporter = models.ForeignKey(
         settings.AUTH_USER_MODEL, verbose_name='signalé par', on_delete=models.CASCADE, related_name='reports',
     )
-    reason = models.CharField('motif', max_length=100)
+    reason = models.CharField('motif', max_length=20, choices=Reason.choices)
     details = models.TextField('détails', blank=True)
     place = models.ForeignKey(
         Place, verbose_name='lieu', on_delete=models.CASCADE, null=True, blank=True, related_name='reports',
@@ -248,10 +290,22 @@ class Report(UUIDModel):
             models.CheckConstraint(
                 condition=Q(place__isnull=False) | Q(review__isnull=False), name='report_has_target',
             ),
+            # Un utilisateur ne peut avoir qu'un signalement ouvert par cible : le seuil « très signalé »
+            # compte donc des personnes différentes.
+            models.UniqueConstraint(
+                fields=['reporter', 'place'],
+                condition=Q(status='OPEN', review__isnull=True),
+                name='one_open_report_per_place',
+            ),
+            models.UniqueConstraint(
+                fields=['reporter', 'review'],
+                condition=Q(status='OPEN', review__isnull=False),
+                name='one_open_report_per_review',
+            ),
         ]
 
     def __str__(self) -> str:
-        return self.reason
+        return self.get_reason_display()
 
 
 class Offer(UUIDModel):

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load l10n static %}
+{% load graillemap l10n static %}
 
 {% block title %}{{ site_name }} : les bons coins pour manger au Burkina Faso{% endblock %}
 
@@ -20,13 +20,13 @@
 {% block body_class %}page-home{% endblock %}
 
 {% block content %}
-<section class="map-section" aria-label="Carte des lieux">
+<section class="map-section" id="carte" aria-label="Carte des lieux">
   <div class="map-toolbar">
     <div class="chips" role="group" aria-label="Filtrer par catégorie">
       <button class="chip is-active" type="button" data-category="" aria-pressed="true">Tout</button>
       {% for category in categories %}
         <button class="chip" type="button" data-category="{{ category.slug }}" aria-pressed="false">
-          <span class="dot" style="background: {{ category.color }}"></span>{{ category.name }}
+          <span class="dot" style="border-color: {{ category.color }}" aria-hidden="true"><img src="{{ category.icon_url }}" alt="" width="18" height="18"></span>{{ category.name }}
           <span class="count">{{ category.place_count }}</span>
         </button>
       {% endfor %}
@@ -46,20 +46,27 @@
   </div>
 </section>
 
-<section class="places" aria-labelledby="places-title">
-  <h2 id="places-title">Tous les lieux</h2>
+<section class="places reveal" id="lieux" aria-labelledby="places-title">
+  <h2 id="places-title">Tous les lieux <span class="muted count">{{ places.paginator.count }}</span></h2>
   {% if places %}
     <ul>
       {% for place in places %}
-        <li>
+        <li class="reveal">
           <a href="{{ place.get_absolute_url }}">{{ place.name }}</a>
           <span>
             {{ place.district|default:place.city }}
-            {% if place.review_count %}· ★ {{ place.average_rating|floatformat:1 }}{% endif %}
+            {% if place.review_count %}<span class="list-rating" title="{{ place.average_rating|rating_word }}">{% include "_calebasse.html" %} {{ place.average_rating|floatformat:1 }}</span>{% endif %}
           </span>
         </li>
       {% endfor %}
     </ul>
+    {% if places.has_other_pages %}
+      <nav class="pager" aria-label="Pages de la liste des lieux">
+        {% if places.has_previous %}<a class="btn btn-secondary" href="?page={{ places.previous_page_number }}#lieux" rel="prev">Lieux précédents</a>{% endif %}
+        <span class="muted">Page {{ places.number }} sur {{ places.paginator.num_pages }}</span>
+        {% if places.has_next %}<a class="btn btn-secondary" href="?page={{ places.next_page_number }}#lieux" rel="next">Lieux suivants</a>{% endif %}
+      </nav>
+    {% endif %}
   {% else %}
     <p class="muted">Aucun lieu publié pour le moment.</p>
   {% endif %}
