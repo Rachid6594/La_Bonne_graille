@@ -46,7 +46,7 @@ export function LoginPage() {
       <main className="flex items-center justify-center p-6 md:p-12">
         <div className="w-full max-w-sm">
           <h1 className="text-2xl font-bold tracking-tight">Connexion</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Réservée aux administrateurs.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Réservée à l'équipe GrailleMap.</p>
           <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Email</Label>

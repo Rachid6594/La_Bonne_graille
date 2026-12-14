@@ -121,7 +121,7 @@ export function UsersPage() {
               <form onSubmit={submitCreate} className="flex flex-col gap-4">
                 <DialogHeader>
                   <DialogTitle>Nouveau compte</DialogTitle>
-                  <DialogDescription>Email + mot de passe. Le compte pourra se connecter immédiatement.</DialogDescription>
+                  <DialogDescription>Un email et un mot de passe suffisent : la personne pourra se connecter tout de suite.</DialogDescription>
                 </DialogHeader>
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-col gap-2">
@@ -235,10 +235,10 @@ export function UsersPage() {
                         }
                         description={
                           nextRole === 'SUPER_ADMIN'
-                            ? 'Ce compte aura tous les droits backoffice et l\'admin Django.'
-                            : 'Ce compte n\'aura plus accès au backoffice.'
+                            ? 'Cette personne aura tous les droits dans le backoffice et dans l\'admin Django.'
+                            : 'Cette personne n\'aura plus accès au backoffice.'
                         }
-                        confirmLabel="Confirmer"
+                        confirmLabel={nextRole === 'SUPER_ADMIN' ? 'Rendre Super Admin' : 'Retirer le rôle'}
                         onConfirm={() => update.mutate({ id: account.id, changes: { role: nextRole } })}
                       >
                         {nextRole === 'SUPER_ADMIN' ? 'Rendre Super Admin' : 'Retirer Super Admin'}

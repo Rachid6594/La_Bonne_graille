@@ -10,6 +10,8 @@ import {
 } from 'maplibre-gl'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef, useState } from 'react'
+
+import { MAP_LOCALE_FR } from '@/lib/map-locale'
 import { Link, useNavigate } from 'react-router'
 import type { Feature, FeatureCollection, Point } from 'geojson'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -255,6 +257,7 @@ export function MapPage() {
     let alive = true
     const map = new MapLibreMap({
       container,
+      locale: MAP_LOCALE_FR,
       style: styleForBasemap(storedBasemap()),
       center: CENTER,
       zoom: ZOOM,
@@ -424,7 +427,7 @@ export function MapPage() {
         </div>
       </div>
 
-      {/* MapLibre impose position:relative — hauteur en % du cadre absolute du parent. */}
+      {/* MapLibre impose position:relative : hauteur en % du cadre absolute du parent. */}
       <div
         ref={containerRef}
         role="application"

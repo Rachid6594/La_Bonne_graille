@@ -6,7 +6,7 @@ from apps.accounts.rbac import can_access_backoffice, user_has_perm
 class IsStaffBackoffice(BasePermission):
     """Accès au backoffice : compte actif avec au moins une permission staff."""
 
-    message = 'Accès réservé au personnel de modération.'
+    message = "Cet espace est réservé à l'équipe GrailleMap."
 
     def has_permission(self, request, view) -> bool:
         return can_access_backoffice(request.user)
@@ -32,7 +32,7 @@ class HasPermission(BasePermission):
         }
     """
 
-    message = 'Permission insuffisante.'
+    message = 'Ton rôle ne permet pas cette action.'
 
     def has_permission(self, request, view) -> bool:
         user = request.user

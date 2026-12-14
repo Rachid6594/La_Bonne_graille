@@ -73,7 +73,7 @@
           <img src="{{ offer.image.url }}" alt="" width="400" height="240" loading="lazy">
           <span class="offer-meta">
             <strong>{% if offer.title %}{{ offer.title }}{% else %}Bon plan{% endif %}</strong>
-            <span class="muted">jusqu’au {{ offer.ends_at|date:"j M Y" }}</span>
+            <span class="muted">jusqu'au {{ offer.ends_at|date:"j M Y" }}</span>
           </span>
         </li>
       {% endfor %}
@@ -124,12 +124,12 @@
         {% endif %}
       </article>
     {% empty %}
-      <p class="muted">Personne n'a encore donné son avis sur ce lieu.</p>
+      <p class="muted">Pas encore d'avis sur ce lieu. Tu connais ? Donne le tien depuis l'appli.</p>
     {% endfor %}
   </section>
 
   <aside class="app-cta reveal" id="appli">
-    <p>Pour donner ton avis ou ajouter un lieu, utilise l'appli {{ site_name }}.</p>
+    <p>Tu as mangé ici ? Raconte comment c'était dans l'appli {{ site_name }}, et ajoute tes propres bons coins.</p>
     {% include "_store_links.html" %}
   </aside>
 </article>

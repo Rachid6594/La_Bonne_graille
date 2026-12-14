@@ -161,18 +161,14 @@ class AdminUserListAPIView(generics.ListCreateAPIView):
 
 
 @extend_schema(tags=['admin'], responses={200: AdminRoleMatrixSerializer})
-class AdminRoleListAPIView(generics.ListAPIView):
-    """Matrice rôles × permissions (catalogue + attributions en base)."""
+class AdminRoleListAPIView(generics.GenericAPIView):
+    """Matrice rôles × permissions (catalogue + attributions en base), en un seul objet."""
 
     permission_classes = [IsStaffBackoffice, HasPermission]
     required_permissions = {'GET': ('user', 'read')}
-    pagination_class = None
     serializer_class = AdminRoleMatrixSerializer
 
-    def get_queryset(self):
-        return Role.objects.none()
-
-    def list(self, request, *args, **kwargs):
+    def get(self, request):
         roles = [
             {
                 'code': role.code,

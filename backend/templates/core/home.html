@@ -49,6 +49,7 @@
 {% if offers %}
 <section class="offers reveal" id="bons-plans" aria-labelledby="offers-title">
   <h2 id="offers-title">Bons plans</h2>
+  <p class="offers-intro muted">Promos et plats du jour du moment, dans les lieux de la carte.</p>
   <ul class="offer-grid">
     {% for offer in offers %}
       <li class="offer-card reveal">
@@ -56,7 +57,8 @@
           <img src="{{ offer.image.url }}" alt="" width="400" height="240" loading="lazy">
           <span class="offer-meta">
             <strong>{{ offer.place.name }}</strong>
-            <span class="muted">jusqu’au {{ offer.ends_at|date:"j M Y" }}</span>
+            {% if offer.title %}<span>{{ offer.title }}</span>{% endif %}
+            <span class="muted">jusqu'au {{ offer.ends_at|date:"j M Y" }}</span>
           </span>
         </a>
       </li>
@@ -87,7 +89,7 @@
       </nav>
     {% endif %}
   {% else %}
-    <p class="muted">Aucun lieu publié pour le moment.</p>
+    <p class="muted">La carte attend ses premiers lieux. Propose ton coin préféré depuis l'appli.</p>
   {% endif %}
 </section>
 {% endblock %}

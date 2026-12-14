@@ -35,7 +35,7 @@ export interface Me extends PublicUser {
 export interface AdminAuthResponse {
   access: string
   user: Me
-  /** Codes CRUD, ex. place.read — pour masquer les actions selon le rôle. */
+  /** Codes CRUD, ex. place.read, pour masquer les actions selon le rôle. */
   permissions: string[]
 }
 

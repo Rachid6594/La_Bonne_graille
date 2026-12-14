@@ -304,8 +304,10 @@ class AdminUserApiTests(ApiTestCase):
 
         roles = self.client.get(reverse('accounts:admin-role-list'))
         self.assertEqual(roles.status_code, 200)
-        codes = {row['code'] for row in roles.data}
-        self.assertEqual(codes, {'USER', 'SUPER_ADMIN'})
+        # La route renvoie la matrice complète : catalogue des ressources et actions, puis les rôles.
+        self.assertEqual({row['code'] for row in roles.data['roles']}, {'USER', 'SUPER_ADMIN'})
+        self.assertIn('place', {row['code'] for row in roles.data['resources']})
+        self.assertIn('delete', {row['code'] for row in roles.data['actions']})
 
     def test_disabling_a_user_logs_them_out(self):
         refresh = self.client.post(reverse('accounts:login'), {'email': 'awa@example.com', 'password': PASSWORD}).data['refresh']

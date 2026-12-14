@@ -16,6 +16,6 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         stats = sync_rbac_catalog(reset_assignments=options['reset'])
         self.stdout.write(self.style.SUCCESS(
-            f"RBAC OK — {stats['permissions_created']} permissions créées, "
-            f"{stats['roles_created']} rôles créés."
+            f"Rôles et permissions à jour ({stats['permissions_created']} permissions "
+            f"et {stats['roles_created']} rôles ajoutés)."
         ))

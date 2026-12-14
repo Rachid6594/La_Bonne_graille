@@ -228,6 +228,7 @@ SPECTACULAR_SETTINGS = {
         'ReviewStatusEnum': 'apps.core.models.Review.Status',
         'ReportStatusEnum': 'apps.core.models.Report.Status',
         'ReportReasonEnum': 'apps.core.models.Report.Reason',
+        'OfferStatusEnum': 'apps.core.models.Offer.Status',
     },
 }
 

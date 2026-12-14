@@ -349,4 +349,4 @@ class Offer(UUIDModel):
         ]
 
     def __str__(self) -> str:
-        return self.title or f'Bon plan · {self.place_id}'
+        return self.title or f'Bon plan chez {self.place}'

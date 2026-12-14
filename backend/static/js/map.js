@@ -11,7 +11,7 @@ var PIN_SIZE = 34; // pixels CSS
 var COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 var DEFAULT_COLOR = '#c45c26';
 
-// OpenFreeMap : on garde les repères OSM utiles (monuments, gares, hôpitaux…) pour s’orienter,
+// OpenFreeMap : on garde les repères OSM utiles (monuments, gares, hôpitaux…) pour s'orienter,
 // et on retire seulement la restauration / boissons qui doublonnent GrailleMap.
 var FOOD_POI_CLASSES = ['fast_food', 'cafe', 'bar', 'beer', 'ice_cream', 'alcohol_shop'];
 var FOOD_POI_SUBCLASSES = [
@@ -109,6 +109,31 @@ function registerPinImages(map) {
 }
 
 var SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Textes des boutons de MapLibre en français (bulles d'aide et lecteurs d'écran).
+// Même liste que backoffice/src/lib/map-locale.ts : garder les deux identiques.
+var MAP_LOCALE_FR = {
+  'AttributionControl.ToggleAttribution': 'Afficher les sources de la carte',
+  'AttributionControl.MapFeedback': 'Signaler une erreur sur la carte',
+  'FullscreenControl.Enter': 'Plein écran',
+  'FullscreenControl.Exit': 'Quitter le plein écran',
+  'GeolocateControl.FindMyLocation': 'Me localiser',
+  'GeolocateControl.LocationNotAvailable': 'Position indisponible',
+  'LogoControl.Title': 'Logo MapLibre',
+  'Map.Title': 'Carte',
+  'Marker.Title': 'Repère',
+  'NavigationControl.ResetBearing': 'Remettre le nord en haut',
+  'NavigationControl.ZoomIn': 'Zoomer',
+  'NavigationControl.ZoomOut': 'Dézoomer',
+  'Popup.Close': 'Fermer',
+  'GlobeControl.Enable': 'Vue globe',
+  'GlobeControl.Disable': 'Vue à plat',
+  'TerrainControl.Enable': 'Afficher le relief',
+  'TerrainControl.Disable': 'Masquer le relief',
+  'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer sur la carte',
+  'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer sur la carte',
+  'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte'
+};
 
 // Note GrailleMap : mêmes mots que apps/core/templatetags/graillemap.py, de 1 à 5.
 var RATING_WORDS = ['À éviter', 'Bof', 'Correct', 'Très bon', 'Ça graille\u00a0!'];
@@ -565,6 +590,7 @@ function initHomeMap(container) {
 
   var map = new maplibregl.Map({
     container: container,
+    locale: MAP_LOCALE_FR,
     style: styleForBasemap(initialBasemap),
     center: [parseFloat(container.dataset.lng), parseFloat(container.dataset.lat)],
     zoom: parseFloat(container.dataset.zoom),
@@ -592,7 +618,7 @@ function initHomeMap(container) {
         allPlaces = data;
         var source = map.getSource('places');
         if (source) source.setData(allPlaces);
-        if (!data.features.length) showMessage(container, 'Aucun lieu publié pour le moment.');
+        if (!data.features.length) showMessage(container, 'La carte attend ses premiers lieux.');
       })
       .catch(function () {
         showMessage(container, 'Impossible de charger les lieux. Réessaie dans un instant.');
@@ -659,6 +685,7 @@ function initPlaceMap(container) {
   var center = [parseFloat(container.dataset.lng), parseFloat(container.dataset.lat)];
   var map = new maplibregl.Map({
     container: container,
+    locale: MAP_LOCALE_FR,
     style: styleForBasemap(storedBasemap()),
     center: center,
     zoom: 16.5,

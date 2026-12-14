@@ -460,6 +460,10 @@ main {
   margin-top: 0;
 }
 
+.offers-intro {
+  margin: -0.5rem 0 1rem;
+}
+
 .offer-grid {
   list-style: none;
   padding: 0;

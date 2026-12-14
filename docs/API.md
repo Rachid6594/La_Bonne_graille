@@ -42,6 +42,8 @@ Réponse de connexion :
 }
 ```
 
+`role` vaut `USER` ou `SUPER_ADMIN` (anciennement `ADMIN`) ; l'appli n'en a pas besoin pour fonctionner.
+
 `created` n'est présent que pour Google et Apple : `true` quand le compte vient d'être créé (utile pour afficher un écran d'accueil).
 
 **Google et Apple** : l'appli fait la connexion avec le SDK natif (`google_sign_in`, `sign_in_with_apple`) et envoie à l'API
@@ -236,7 +238,8 @@ Les messages sont en français et peuvent être affichés tels quels.
 
 ## Administration
 
-Les routes `/api/admin/...` sont réservées au rôle `ADMIN` et utilisées par le backoffice React (`backoffice/`).
+Les routes `/api/admin/...` sont réservées aux comptes qui ont accès au backoffice (rôle `SUPER_ADMIN` aujourd'hui,
+droits réglés par rôle dans le backoffice) et utilisées par le backoffice React (`backoffice/`).
 Elles sont décrites dans `/api/docs/` (étiquette « admin »). L'appli mobile n'en a pas besoin.
 
 Le backoffice se connecte par ses propres routes : le jeton de rafraîchissement n'est jamais dans la réponse,
@@ -244,8 +247,8 @@ il est posé dans un cookie `HttpOnly` (illisible par le JavaScript), `SameSite=
 
 | Méthode | Route | Corps | Réponse |
 |---|---|---|---|
-| POST | `/api/admin/auth/login/` | `email`, `password` | `{"access": "...", "user": {...}}` et le cookie ; 403 si le compte n'est pas `ADMIN` |
-| POST | `/api/admin/auth/refresh/` | aucun (cookie) | `{"access": "..."}`, cookie renouvelé ; 401 si pas de session ou si le compte n'est plus `ADMIN` |
+| POST | `/api/admin/auth/login/` | `email`, `password` | `{"access": "...", "user": {...}}` et le cookie ; 403 si le compte n'a pas accès au backoffice |
+| POST | `/api/admin/auth/refresh/` | aucun (cookie) | `{"access": "..."}`, cookie renouvelé ; 401 si pas de session ou si le compte n'a plus accès au backoffice |
 | POST | `/api/admin/auth/logout/` | aucun (cookie) | 204, jeton révoqué et cookie supprimé |
 
 Actions groupées du backoffice : `POST` avec `{"ids": ["<uuid>", ...]}` (200 au plus).

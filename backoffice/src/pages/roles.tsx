@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { CheckIcon, MinusIcon } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/components/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError, api } from '@/lib/api'
-import { ROLE_LABEL } from '@/lib/labels'
+import { countLabel, ROLE_LABEL } from '@/lib/labels'
 import type { Role } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -23,13 +24,16 @@ interface RoleMatrix {
   roles: AdminRole[]
 }
 
+// Une phrase pour dire à qui sert chaque rôle, à la place du code technique.
+const ROLE_SUMMARY: Record<string, string> = {
+  SUPER_ADMIN: "L'équipe GrailleMap : accès complet au backoffice et à l'admin Django.",
+  USER: "Les personnes qui utilisent l'appli : proposer des lieux, donner leur avis, garder leurs favoris.",
+}
+
 function RoleCard({ role, resources, actions }: { role: AdminRole; resources: RoleMatrix['resources']; actions: RoleMatrix['actions'] }) {
   const queryClient = useQueryClient()
+  // Repart des droits du serveur à chaque rechargement : la page change la `key` de la carte.
   const [local, setLocal] = useState(() => new Set(role.permissions))
-
-  useEffect(() => {
-    setLocal(new Set(role.permissions))
-  }, [role.permissions])
 
   const save = useMutation({
     mutationFn: (permissions: string[]) =>
@@ -37,7 +41,7 @@ function RoleCard({ role, resources, actions }: { role: AdminRole; resources: Ro
     onSuccess: (updated) => {
       setLocal(new Set(updated.permissions))
       void queryClient.invalidateQueries({ queryKey: ['roles'] })
-      toast.success(`Permissions de « ${ROLE_LABEL[role.code] ?? role.label} » enregistrées.`)
+      toast.success(`Droits de « ${ROLE_LABEL[role.code] ?? role.label} » enregistrés.`)
     },
     onError: (error) => {
       setLocal(new Set(role.permissions))
@@ -58,17 +62,14 @@ function RoleCard({ role, resources, actions }: { role: AdminRole; resources: Ro
       <header className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3">
         <div>
           <h2 className="font-heading text-base font-semibold">{ROLE_LABEL[role.code] ?? role.label}</h2>
-          <p className="text-xs text-muted-foreground">
-            {role.code}
-            {role.is_system ? ' · système' : ''}
-          </p>
+          <p className="text-xs text-muted-foreground">{ROLE_SUMMARY[role.code] ?? ''}</p>
         </div>
-        <span className="text-xs text-muted-foreground tabular-nums">{local.size} permissions</span>
+        <span className="text-xs text-muted-foreground tabular-nums">{countLabel(local.size, 'droit', 'droits')}</span>
       </header>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Ressource</TableHead>
+            <TableHead>Rubrique</TableHead>
             {actions.map((action) => (
               <TableHead key={action.code} className="text-center">
                 {action.label}
@@ -96,10 +97,10 @@ function RoleCard({ role, resources, actions }: { role: AdminRole; resources: Ro
                         save.isPending && 'opacity-60',
                       )}
                       aria-pressed={ok}
-                      aria-label={`${ok ? 'Retirer' : 'Attribuer'} ${resource.label} · ${action.label}`}
-                      title={ok ? 'Cliquer pour retirer' : 'Cliquer pour attribuer'}
+                      aria-label={`${resource.label} : ${action.label.toLowerCase()}`}
+                      title={ok ? 'Retirer ce droit' : 'Donner ce droit'}
                     >
-                      {ok ? '✓' : '—'}
+                      {ok ? <CheckIcon className="size-4" /> : <MinusIcon className="size-4" />}
                     </button>
                   </TableCell>
                 )
@@ -126,14 +127,14 @@ export function RolesPage() {
     <>
       <PageHeader
         title="Rôles"
-        description="Permissions en base : clique une case pour attribuer ou retirer. Les comptes déjà connectés doivent se reconnecter pour voir le changement."
+        description="Ce que chaque rôle peut faire. Clique sur une case pour donner ou retirer un droit : il s'applique tout de suite, et le menu des personnes déjà connectées suit à leur prochaine connexion."
       />
 
       {isLoading && <Skeleton className="h-40" />}
 
       <div className="flex flex-col gap-6">
         {roles.map((role) => (
-          <RoleCard key={role.code} role={role} resources={resources} actions={actions} />
+          <RoleCard key={`${role.code}:${role.permissions.join(',')}`} role={role} resources={resources} actions={actions} />
         ))}
       </div>
     </>

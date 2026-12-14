@@ -25,7 +25,7 @@ RESOURCES: tuple[tuple[str, str], ...] = (
 )
 ACTIONS: tuple[tuple[str, str], ...] = (
     ('create', 'Créer'),
-    ('read', 'Lire'),
+    ('read', 'Voir'),
     ('update', 'Modifier'),
     ('delete', 'Supprimer'),
 )
@@ -151,7 +151,7 @@ def sync_rbac_catalog(*, reset_assignments: bool = False) -> dict[str, int]:
                 defaults={
                     'resource': resource,
                     'action': action,
-                    'label': f'{resource_label} · {action_label}',
+                    'label': f'{resource_label} : {action_label.lower()}',
                 },
             )
             if created:

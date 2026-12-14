@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
+import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
@@ -167,7 +167,7 @@ function OfferDialog({
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="offer-image">Image {offer?.image_url ? '(remplace l’actuelle)' : ''}</Label>
+            <Label htmlFor="offer-image">Image {offer?.image_url ? '(remplace l\'actuelle)' : ''}</Label>
             {offer?.image_url && !image && (
               <img src={offer.image_url} alt="" className="h-28 w-full rounded-md object-cover" />
             )}
@@ -219,13 +219,12 @@ export function OffersPage() {
     <>
       <PageHeader
         title="Bons plans"
-        description="Une image, une période et un lieu. Visible sur le site tant que la période est en cours."
-        actions={
-          <Button type="button" onClick={() => setEditing(null)}>
-            <PlusIcon /> Nouveau
-          </Button>
-        }
-      />
+        description="Une promo, un plat du jour, une soirée spéciale : choisis un lieu, une image et des dates. Le bon plan s'affiche sur le site tant qu'il est en cours."
+      >
+        <Button type="button" onClick={() => setEditing(null)}>
+          <PlusIcon /> Nouveau
+        </Button>
+      </PageHeader>
 
       <Table>
         <TableHeader>
@@ -244,7 +243,9 @@ export function OffersPage() {
                 {offer.image_url ? (
                   <img src={offer.image_url} alt="" className="size-12 rounded-md object-cover" />
                 ) : (
-                  <span className="text-muted-foreground">—</span>
+                  <span className="flex size-12 items-center justify-center rounded-md bg-muted text-muted-foreground" title="Pas d'image">
+                    <ImageIcon className="size-5" />
+                  </span>
                 )}
               </TableCell>
               <TableCell className="font-medium">{offer.place.name}</TableCell>
@@ -262,7 +263,7 @@ export function OffersPage() {
                   <ConfirmButton
                     variant="destructive"
                     title="Supprimer ce bon plan ?"
-                    description="L’image et le bon plan seront effacés."
+                    description="Le bon plan et son image seront supprimés définitivement."
                     confirmLabel="Supprimer"
                     onConfirm={() => remove.mutate(offer.id)}
                   >
@@ -273,7 +274,7 @@ export function OffersPage() {
             </TableRow>
           ))}
           {!isLoading && sorted.length === 0 && (
-            <EmptyRow colSpan={5}>Aucun bon plan. Crée le premier.</EmptyRow>
+            <EmptyRow colSpan={5}>Pas encore de bon plan. Une promo ou un plat du jour à mettre en avant ? Clique sur « Nouveau ».</EmptyRow>
           )}
         </TableBody>
       </Table>

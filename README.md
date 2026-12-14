@@ -57,7 +57,7 @@ Puis :
 ```powershell
 cd backend
 python manage.py migrate
-python manage.py createsuperuser      # compte admin (pseudo, email, mot de passe)
+python manage.py init_data            # rôles, permissions et un Super Admin s'il n'y en a aucun
 python manage.py runserver
 ```
 
@@ -96,7 +96,9 @@ npm run lint
 npm run build      # dist/, servi sous /backoffice/ en production
 ```
 
-Connexion avec un compte de rôle ADMIN (celui de `createsuperuser`, ou un utilisateur promu depuis le backoffice).
+Connexion avec un compte Super Admin. En local, `init_data` crée `admin` (email `admin@graillemap.local`) et affiche
+une seule fois un mot de passe généré ; `--pseudo`, `--email` et `--password` (ou `DJANGO_SUPERUSER_*`) choisissent
+d'autres identifiants. `createsuperuser` crée aussi un Super Admin.
 
 Ajouter un composant shadcn (style « base-nova », basé sur @base-ui/react) :
 
