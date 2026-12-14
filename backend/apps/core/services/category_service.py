@@ -1,10 +1,9 @@
 from django.db import transaction
 
 from apps.core.exceptions import DomainError
-from apps.core.images import process_image
+from apps.core.images import process_icon, process_image
 from apps.core.repositories import CategoryRepository
 from apps.core.signals import delete_after_commit
-from apps.core.svg import clean_svg
 
 
 class CategoryInUse(DomainError):
@@ -56,8 +55,8 @@ class CategoryService:
 
     @transaction.atomic
     def set_icon_file(self, category, uploaded):
-        """Icône SVG propre à la catégorie (nettoyée), à la place de celle de la bibliothèque."""
-        content = clean_svg(uploaded)
+        """Icône propre à la catégorie (SVG nettoyé ou PNG), à la place de celle de la bibliothèque."""
+        content = process_icon(uploaded)
         if category.icon_file:
             delete_after_commit(category.icon_file)
         category.icon_file.save(content.name, content, save=False)

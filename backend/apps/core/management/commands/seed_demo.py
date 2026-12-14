@@ -4,7 +4,7 @@ avis, un lieu en attente et un signalement. Prévu pour une base vide (refuse de
 
     python manage.py seed_demo
 
-Le compte admin se crée à part : python manage.py createsuperuser
+Permissions + Super Admin : python manage.py init_data
 """
 
 from django.contrib.gis.geos import Point
@@ -104,4 +104,4 @@ class Command(BaseCommand):
             f'{len(CATEGORIES)} catégories, {len(places)} lieux publiés, 1 lieu en attente ({pending.name}), '
             f'{len(created)} avis et 1 signalement créés.'
         ))
-        self.stdout.write('Compte admin : python manage.py createsuperuser')
+        self.stdout.write('Compte admin : python manage.py init_data')

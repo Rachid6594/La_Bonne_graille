@@ -1,5 +1,5 @@
 import type { Tone } from '@/components/status-badge'
-import type { PlaceStatus, ReportStatus, ReviewStatus, Role } from '@/lib/types'
+import type { OfferStatus, PlaceStatus, ReportStatus, ReviewStatus, Role } from '@/lib/types'
 
 export const PLACE_STATUS: Record<PlaceStatus, { label: string; tone: Tone }> = {
   PENDING: { label: 'En attente', tone: 'pending' },
@@ -22,8 +22,15 @@ export const REPORT_STATUS: Record<ReportStatus, { label: string; tone: Tone }> 
 
 export const ROLE_LABEL: Record<Role, string> = {
   USER: 'Utilisateur',
-  ADMIN: 'Administrateur',
+  SUPER_ADMIN: 'Super Admin',
 }
+
+export const OFFER_STATUS: Record<OfferStatus, { label: string; tone: Tone }> = {
+  DRAFT: { label: 'Brouillon', tone: 'neutral' },
+  PUBLISHED: { label: 'Publié', tone: 'success' },
+  EXPIRED: { label: 'Expiré', tone: 'danger' },
+}
+
 
 // « 1 lieu sélectionné », « 3 lieux sélectionnés ».
 export function countLabel(count: number, one: string, many: string): string {

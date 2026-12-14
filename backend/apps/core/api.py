@@ -21,6 +21,7 @@ from apps.core.serializers import (
     CategorySerializer,
     MyPlaceSerializer,
     MyReviewSerializer,
+    OfferSerializer,
     PhotoSerializer,
     PlaceDetailSerializer,
     PlaceSerializer,
@@ -34,6 +35,7 @@ from apps.core.serializers import (
 from apps.core.services import (
     CategoryService,
     FavoriteService,
+    OfferService,
     PlaceService,
     ReportService,
     ReviewService,
@@ -426,3 +428,15 @@ class MyFavoritesAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         return PlaceService().list_favorites_of(self.request.user)
+
+
+@extend_schema(tags=['bons-plans'], responses={200: OfferSerializer(many=True)})
+class OfferListAPIView(generics.ListAPIView):
+    """Bons plans en cours (publiés, avec image, sur un lieu publié)."""
+
+    serializer_class = OfferSerializer
+    permission_classes = [AllowAny]
+    pagination_class = None
+
+    def get_queryset(self):
+        return OfferService().list_active()

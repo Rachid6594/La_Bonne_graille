@@ -2,9 +2,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 
-from apps.core.images import process_image
+from apps.core.images import process_icon, process_image
 from apps.core.signals import delete_after_commit
-from apps.core.svg import clean_svg
 
 
 class ProcessedImageForm(forms.ModelForm):
@@ -35,12 +34,12 @@ class ProcessedImageForm(forms.ModelForm):
 
 
 class CategoryForm(ProcessedImageForm):
-    """Image de l'accueil traitée comme les autres ; icône SVG nettoyée (scripts retirés)."""
+    """Image de l'accueil traitée comme les autres ; icône SVG ou PNG."""
 
     def clean_icon_file(self):
         uploaded = self.cleaned_data.get('icon_file')
         if isinstance(uploaded, UploadedFile):
-            return clean_svg(uploaded)
+            return process_icon(uploaded)
         return uploaded
 
     def save(self, commit=True):

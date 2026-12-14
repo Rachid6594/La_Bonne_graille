@@ -24,7 +24,10 @@ def category_image_upload_to(instance, filename: str) -> str:
 
 
 def category_icon_upload_to(instance, filename: str) -> str:
-    return f'categories/icones/{uuid.uuid4().hex}.svg'
+    ext = (filename.rsplit('.', 1)[-1] if '.' in filename else 'png').lower()
+    if ext not in {'svg', 'png'}:
+        ext = 'png'
+    return f'categories/icones/{uuid.uuid4().hex}.{ext}'
 
 
 def place_photo_upload_to(instance, filename: str) -> str:
@@ -33,6 +36,10 @@ def place_photo_upload_to(instance, filename: str) -> str:
 
 def review_photo_upload_to(instance, filename: str) -> str:
     return f'reviews/{instance.review_id}/{uuid.uuid4().hex}.jpg'
+
+
+def offer_image_upload_to(instance, filename: str) -> str:
+    return f'offers/{uuid.uuid4().hex}.jpg'
 
 
 class Category(UUIDModel):
@@ -45,9 +52,9 @@ class Category(UUIDModel):
         help_text="Icône de la bibliothèque (fichiers de static/icons/categories/), affichée sur la carte.",
     )
     icon_file = models.FileField(
-        'icône personnalisée (SVG)', upload_to=category_icon_upload_to, blank=True,
-        validators=[FileExtensionValidator(['svg'])],
-        help_text="Remplace l'icône de la bibliothèque. Le fichier est nettoyé à l'envoi.",
+        'icône personnalisée', upload_to=category_icon_upload_to, blank=True,
+        validators=[FileExtensionValidator(['svg', 'png'])],
+        help_text="Remplace l'icône de la bibliothèque (SVG ou PNG).",
     )
     color = models.CharField(
         'couleur',
@@ -68,7 +75,7 @@ class Category(UUIDModel):
 
     @property
     def icon_url(self) -> str:
-        """Adresse de l'icône (relative au site) : le SVG envoyé, sinon celui de la bibliothèque."""
+        """Adresse de l'icône (relative au site) : fichier envoyé, sinon bibliothèque."""
         return self.icon_file.url if self.icon_file else library_icon_url(self.icon)
 
 
@@ -310,28 +317,29 @@ class Report(UUIDModel):
 
 
 class Offer(UUIDModel):
-    """Offre (phase 2)."""
+    """Bon plan : une image, une période et un lieu."""
 
     class Status(models.TextChoices):
         DRAFT = 'DRAFT', 'Brouillon'
-        PUBLISHED = 'PUBLISHED', 'Publiée'
-        EXPIRED = 'EXPIRED', 'Expirée'
+        PUBLISHED = 'PUBLISHED', 'Publié'
+        EXPIRED = 'EXPIRED', 'Expiré'
 
     place = models.ForeignKey(Place, verbose_name='lieu', on_delete=models.CASCADE, related_name='offers')
-    title = models.CharField('titre', max_length=150)
+    title = models.CharField('titre', max_length=150, blank=True)
     description = models.TextField(blank=True)
     discount_percent = models.PositiveSmallIntegerField(
         'réduction (%)', null=True, blank=True,
         validators=[MinValueValidator(1), MaxValueValidator(100)],
     )
+    image = models.ImageField('image', upload_to=offer_image_upload_to, blank=True)
     starts_at = models.DateTimeField('début')
     ends_at = models.DateTimeField('fin')
     status = models.CharField('statut', max_length=10, choices=Status.choices, default=Status.DRAFT)
 
     class Meta:
         ordering = ['-starts_at']
-        verbose_name = 'offre'
-        verbose_name_plural = 'offres'
+        verbose_name = 'bon plan'
+        verbose_name_plural = 'bons plans'
         constraints = [
             models.CheckConstraint(condition=Q(ends_at__gt=F('starts_at')), name='offer_ends_after_start'),
             models.CheckConstraint(
@@ -341,4 +349,4 @@ class Offer(UUIDModel):
         ]
 
     def __str__(self) -> str:
-        return self.title
+        return self.title or f'Bon plan · {self.place_id}'

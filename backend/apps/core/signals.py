@@ -4,7 +4,7 @@ from django.db import transaction
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 
-from apps.core.models import Category, PlacePhoto, ReviewPhoto
+from apps.core.models import Category, Offer, PlacePhoto, ReviewPhoto
 
 
 def delete_after_commit(field_file) -> None:
@@ -17,7 +17,9 @@ def delete_after_commit(field_file) -> None:
 @receiver(post_delete, sender=PlacePhoto)
 @receiver(post_delete, sender=ReviewPhoto)
 @receiver(post_delete, sender=Category)
+@receiver(post_delete, sender=Offer)
 def delete_image_file(sender, instance, **kwargs):
-    delete_after_commit(instance.image)
+    if getattr(instance, 'image', None):
+        delete_after_commit(instance.image)
     if sender is Category:
         delete_after_commit(instance.icon_file)

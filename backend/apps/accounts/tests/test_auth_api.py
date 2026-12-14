@@ -193,7 +193,7 @@ class AccountTests(TempMediaMixin, ApiTestCase):
 
         ok = self.client.patch(reverse('accounts:me'), {'pseudo': 'Awa_B', 'notifications_enabled': False})
         taken = self.client.patch(reverse('accounts:me'), {'pseudo': 'YAO'})
-        role = self.client.patch(reverse('accounts:me'), {'role': 'ADMIN'})
+        role = self.client.patch(reverse('accounts:me'), {'role': 'SUPER_ADMIN'})
 
         self.assertEqual((ok.data['pseudo'], ok.data['notifications_enabled']), ('Awa_B', False))
         self.assertEqual(taken.status_code, 400)
@@ -285,8 +285,27 @@ class AdminUserApiTests(ApiTestCase):
         self.assertEqual([u['pseudo'] for u in found], ['awa'])
         self.assertTrue(found[0]['has_password'])
 
-        response = self.client.patch(reverse('accounts:admin-user-detail', args=[self.user.pk]), {'role': 'ADMIN'})
-        self.assertEqual(response.data['role'], 'ADMIN')
+        response = self.client.patch(reverse('accounts:admin-user-detail', args=[self.user.pk]), {'role': 'SUPER_ADMIN'})
+        self.assertEqual(response.data['role'], 'SUPER_ADMIN')
+
+    def test_create_user_and_list_roles(self):
+        created = self.client.post(
+            reverse('accounts:admin-user-list'),
+            {
+                'pseudo': 'nouveau',
+                'email': 'nouveau@example.com',
+                'password': 'Graille-2026-test',
+                'role': 'USER',
+            },
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['pseudo'], 'nouveau')
+        self.assertEqual(created.data['role'], 'USER')
+
+        roles = self.client.get(reverse('accounts:admin-role-list'))
+        self.assertEqual(roles.status_code, 200)
+        codes = {row['code'] for row in roles.data}
+        self.assertEqual(codes, {'USER', 'SUPER_ADMIN'})
 
     def test_disabling_a_user_logs_them_out(self):
         refresh = self.client.post(reverse('accounts:login'), {'email': 'awa@example.com', 'password': PASSWORD}).data['refresh']

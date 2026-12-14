@@ -65,7 +65,7 @@ sudo chmod 640 /etc/graillemap.env
 sudo nano /etc/graillemap.env
 ```
 
-À remplir au minimum : `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`
+À remplir au minimum : `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
 (avec le mot de passe de l'étape 3), `DJANGO_ADMIN_URL` (adresse de l'admin Django, difficile à deviner) et l'envoi
 d'emails (`EMAIL_*`) pour le mot de passe oublié. `check --deploy` refuse la mise en ligne tant que l'admin est
 à l'adresse `/admin/` ou qu'aucun serveur d'emails n'est configuré. Les sauvegardes (`BACKUP_*`) sont décrites

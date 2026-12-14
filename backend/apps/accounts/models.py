@@ -26,7 +26,7 @@ class UserManager(BaseUserManager):
         # Le backoffice se connecte par email : un admin sans email ne pourrait pas y entrer.
         if not email:
             raise ValueError("L'email est obligatoire pour un compte admin (connexion au backoffice).")
-        extra_fields.setdefault('role', User.Role.ADMIN)
+        extra_fields.setdefault('role', User.Role.SUPER_ADMIN)
         extra_fields.setdefault('is_superuser', True)
         return self.create_user(pseudo, email, password, **extra_fields)
 
@@ -36,7 +36,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Role(models.TextChoices):
         USER = 'USER', 'Utilisateur'
-        ADMIN = 'ADMIN', 'Administrateur'
+        SUPER_ADMIN = 'SUPER_ADMIN', 'Super Admin'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     pseudo = models.CharField(max_length=50, unique=True)
@@ -44,7 +44,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     avatar = models.ImageField('avatar', upload_to=avatar_upload_to, blank=True)
     # Photo fournie par Google à l'inscription, utilisée tant qu'aucun avatar n'est envoyé.
     avatar_url = models.URLField('avatar externe', max_length=500, blank=True)
-    role = models.CharField('rôle', max_length=10, choices=Role.choices, default=Role.USER)
+    role = models.CharField('rôle', max_length=20, choices=Role.choices, default=Role.USER)
     notifications_enabled = models.BooleanField('notifications actives', default=True)
     is_active = models.BooleanField('actif', default=True)
     created_at = models.DateTimeField('créé le', auto_now_add=True)
@@ -70,8 +70,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     @property
     def is_staff(self) -> bool:
-        # Utilisé par l'admin Django : seuls les ADMIN y ont accès.
-        return self.role == self.Role.ADMIN
+        # Admin Django + backoffice : comptes avec accès staff (SUPER_ADMIN pour l'instant).
+        from apps.accounts.rbac import can_access_backoffice
+
+        return can_access_backoffice(self)
+
 
 
 class AuthIdentity(models.Model):
@@ -97,3 +100,40 @@ class AuthIdentity(models.Model):
 
     def __str__(self) -> str:
         return f'{self.get_provider_display()} : {self.provider_uid}'
+
+
+class Permission(models.Model):
+    """Droit atomique CRUD, ex. place.read."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField('code', max_length=40, unique=True)
+    resource = models.CharField('ressource', max_length=20, db_index=True)
+    action = models.CharField('action', max_length=10, db_index=True)
+    label = models.CharField('libellé', max_length=80)
+
+    class Meta:
+        ordering = ['resource', 'action']
+        verbose_name = 'permission'
+        verbose_name_plural = 'permissions'
+
+    def __str__(self) -> str:
+        return self.code
+
+
+class Role(models.Model):
+    """Rôle nommé ; les utilisateurs pointent encore via User.role (code)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    code = models.CharField('code', max_length=20, unique=True)
+    label = models.CharField('libellé', max_length=80)
+    is_system = models.BooleanField('système', default=True)
+    permissions = models.ManyToManyField(Permission, related_name='roles', blank=True)
+    created_at = models.DateTimeField('créé le', auto_now_add=True)
+
+    class Meta:
+        ordering = ['code']
+        verbose_name = 'rôle'
+        verbose_name_plural = 'rôles'
+
+    def __str__(self) -> str:
+        return self.label

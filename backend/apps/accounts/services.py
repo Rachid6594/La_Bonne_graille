@@ -11,6 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import AuthIdentity, User
 from apps.accounts.oidc import verify_id_token
+from apps.accounts.rbac import can_access_backoffice
 from apps.accounts.repositories import AuthIdentityRepository, UserRepository
 from apps.core.images import process_image
 from apps.core.signals import delete_after_commit
@@ -24,7 +25,7 @@ class AuthError(Exception):
 
 
 class NotAdminError(AuthError):
-    """Identifiants corrects, mais le compte n'a pas le rôle Administrateur."""
+    """Identifiants corrects, mais le compte n'a pas accès au backoffice."""
 
 
 class AuthService:
@@ -94,14 +95,16 @@ class AuthService:
         user = self.login_with_email(email, password)
         if user is None:
             raise AuthError('Email ou mot de passe incorrect.')
-        if user.role != User.Role.ADMIN:
-            raise NotAdminError("Ce compte n'a pas accès au backoffice : il faut le rôle Administrateur.")
+        if not can_access_backoffice(user):
+            raise NotAdminError(
+                "Ce compte n'a pas accès au backoffice : il faut le rôle Super Admin."
+            )
         return user
 
     def refresh_admin_tokens(self, refresh: str) -> dict:
         """
         Nouveau couple de jetons du backoffice ; l'ancien jeton de rafraîchissement est invalidé.
-        Refuse (AuthError) un jeton expiré ou déjà utilisé, et un compte désactivé ou qui n'est plus admin.
+        Refuse (AuthError) un jeton expiré ou déjà utilisé, et un compte désactivé ou sans accès staff.
         """
         try:
             token = RefreshToken(refresh)
@@ -110,7 +113,7 @@ class AuthService:
         user_id = token.get(jwt_settings.USER_ID_CLAIM)
         user = self.users.get_by_id(user_id) if user_id else None
         token.blacklist()
-        if user is None or not user.is_active or user.role != User.Role.ADMIN:
+        if user is None or not can_access_backoffice(user):
             raise AuthError('Session expirée.')
         renewed = RefreshToken.for_user(user)
         return {'access': str(renewed.access_token), 'refresh': str(renewed)}
@@ -131,8 +134,24 @@ class AuthService:
 class AccountService:
     """Profil, mot de passe, avatar et suppression du compte."""
 
-    def __init__(self, users=None) -> None:
+    def __init__(self, users=None, identities=None) -> None:
         self.users = users or UserRepository()
+        self.identities = identities or AuthIdentityRepository()
+
+    @transaction.atomic
+    def create_user(
+        self,
+        *,
+        pseudo: str,
+        email: str,
+        password: str,
+        role: str = User.Role.USER,
+    ) -> User:
+        """Compte créé depuis le backoffice (email + mot de passe + rôle)."""
+        email = email.strip().lower()
+        user = self.users.create_user(pseudo=pseudo, email=email, password=password, role=role)
+        self.identities.create(user=user, provider=AuthIdentity.Provider.EMAIL, provider_uid=email)
+        return user
 
     def update_profile(self, user: User, **fields) -> User:
         return self.users.update(user, **fields)

@@ -1,17 +1,21 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
+@import "@fontsource/space-mono/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Bricolage Grotesque Variable', 'Geist Variable', sans-serif;
+    --font-heading: 'Poppins', sans-serif;
+    --font-sans: 'Poppins', sans-serif;
+    --font-mono: 'Space Mono', ui-monospace, monospace;
     --color-success: var(--success);
     --color-mil: var(--mil);
     --color-mil-foreground: var(--mil-foreground);
-    --font-sans: 'Geist Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -53,80 +57,83 @@
 }
 
 /*
- * Palette du backoffice : celle de GrailleMap (backend/static/css/main.css).
- * Fond crème, encre brune, orange GrailleMap pour les actions, mil pour ce qui attend une action,
- * vert pour ce qui est publié, rouge pour masquer, rejeter ou supprimer.
+ * Charte graphique (réf. Kiosko) :
+ * Navy #14213D, accent orange #FCA311, surfaces blanches / #E5E5E5,
+ * succès #15803D, erreur #BA1A1A. Direction visuelle : dashboard SaaS clair.
  */
 :root {
-    --background: #f6f3ee;
-    --foreground: #1a1714;
-    --card: #fffdf9;
-    --card-foreground: #1a1714;
-    --popover: #fffdf9;
-    --popover-foreground: #1a1714;
-    --primary: #c45c26;
+    --background: #f5f5f5;
+    --foreground: #14213d;
+    --card: #ffffff;
+    --card-foreground: #14213d;
+    --popover: #ffffff;
+    --popover-foreground: #14213d;
+    --primary: #14213d;
     --primary-foreground: #ffffff;
-    --secondary: #efe9e0;
-    --secondary-foreground: #1a1714;
-    --muted: #efe9e0;
-    --muted-foreground: #6b635a;
-    --accent: #f7e7dc;
-    --accent-foreground: #a24a1d;
-    --destructive: #b42318;
-    --success: #2f7d4f;
-    --mil: #f2a32c;
-    --mil-foreground: #4a2f00;
-    --border: #e6dfd4;
-    --input: #dbd2c5;
-    --ring: #c45c26;
-    --chart-1: #c45c26;
-    --chart-2: #f2a32c;
-    --chart-3: #2f7d4f;
-    --chart-4: #2a9d8f;
-    --chart-5: #6b635a;
-    --radius: 0.625rem;
-    --sidebar: #1a1714;
-    --sidebar-foreground: #d9d0c5;
-    --sidebar-primary: #c45c26;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #2c2621;
-    --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: #2f2924;
-    --sidebar-ring: #f2a32c;
+    --secondary: #e5e5e5;
+    --secondary-foreground: #14213d;
+    --muted: #e5e5e5;
+    --muted-foreground: #5c6578;
+    --accent: #fff4e0;
+    --accent-foreground: #14213d;
+    --destructive: #ba1a1a;
+    --success: #15803d;
+    --mil: #fca311;
+    --mil-foreground: #14213d;
+    --border: #e5e5e5;
+    --input: #e5e5e5;
+    --ring: #fca311;
+    --chart-1: #14213d;
+    --chart-2: #fca311;
+    --chart-3: #15803d;
+    --chart-4: #5c6578;
+    --chart-5: #e5e5e5;
+    --radius: 0.75rem;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #14213d;
+    --sidebar-primary: #fca311;
+    --sidebar-primary-foreground: #14213d;
+    --sidebar-accent: #f5f5f5;
+    --sidebar-accent-foreground: #14213d;
+    --sidebar-border: #e5e5e5;
+    --sidebar-ring: #fca311;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: #0f1524;
+    --foreground: #f5f5f5;
+    --card: #14213d;
+    --card-foreground: #f5f5f5;
+    --popover: #14213d;
+    --popover-foreground: #f5f5f5;
+    --primary: #fca311;
+    --primary-foreground: #14213d;
+    --secondary: #1e2a45;
+    --secondary-foreground: #f5f5f5;
+    --muted: #1e2a45;
+    --muted-foreground: #a8b0c0;
+    --accent: #1e2a45;
+    --accent-foreground: #fca311;
+    --destructive: #ffdad6;
+    --success: #22c55e;
+    --mil: #fca311;
+    --mil-foreground: #14213d;
+    --border: #2a3654;
+    --input: #2a3654;
+    --ring: #fca311;
+    --chart-1: #fca311;
+    --chart-2: #ffffff;
+    --chart-3: #15803d;
+    --chart-4: #a8b0c0;
+    --chart-5: #1e2a45;
+    --sidebar: #14213d;
+    --sidebar-foreground: #f5f5f5;
+    --sidebar-primary: #fca311;
+    --sidebar-primary-foreground: #14213d;
+    --sidebar-accent: #1e2a45;
+    --sidebar-accent-foreground: #f5f5f5;
+    --sidebar-border: #2a3654;
+    --sidebar-ring: #fca311;
 }
 
 @layer base {

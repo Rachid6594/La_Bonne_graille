@@ -24,6 +24,12 @@ urlpatterns = [
     path('api/admin/auth/logout/', admin_api.AdminLogoutAPIView.as_view(), name='admin-logout'),
     path('api/admin/users/', admin_api.AdminUserListAPIView.as_view(), name='admin-user-list'),
     path('api/admin/users/<uuid:pk>/', admin_api.AdminUserDetailAPIView.as_view(), name='admin-user-detail'),
+    path('api/admin/roles/', admin_api.AdminRoleListAPIView.as_view(), name='admin-role-list'),
+    path(
+        'api/admin/roles/<str:code>/permissions/',
+        admin_api.AdminRolePermissionsAPIView.as_view(),
+        name='admin-role-permissions',
+    ),
     # Pages web du lien « mot de passe oublié »
     path(
         'compte/mot-de-passe/<uidb64>/<token>/',

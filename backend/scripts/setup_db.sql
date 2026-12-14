@@ -4,7 +4,7 @@
 --
 --   psql -U postgres -v db_user=graillemap -v db_password=... -v db_name=graillemap -f setup_db.sql
 --
--- Sous Windows, scripts/setup_db.ps1 lit ces valeurs dans backend/.env.
+-- Sous Windows, scripts/setup_db.ps1 lit DB_USER / DB_PASSWORD / DB_NAME dans backend/.env.
 
 \set ON_ERROR_STOP on
 

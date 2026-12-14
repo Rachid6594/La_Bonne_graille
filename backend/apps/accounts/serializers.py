@@ -127,6 +127,7 @@ class AdminAuthResponseSerializer(serializers.Serializer):
 
     access = serializers.CharField()
     user = MeSerializer()
+    permissions = serializers.ListField(child=serializers.CharField(), help_text='Codes CRUD, ex. place.read')
 
 
 class AccessTokenSerializer(serializers.Serializer):
@@ -178,4 +179,51 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
     def get_has_password(self, user) -> bool:
         return user.has_usable_password()
+
+
+class AdminUserCreateSerializer(serializers.Serializer):
+    """Création d'un compte depuis le backoffice (email + mot de passe)."""
+
+    pseudo = serializers.CharField(max_length=30)
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    role = serializers.ChoiceField(choices=User.Role.choices, default=User.Role.USER)
+
+    def validate_pseudo(self, value):
+        return validate_pseudo_value(value)
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if UserRepository().email_taken(value):
+            raise serializers.ValidationError('Un compte existe déjà avec cet email.')
+        return value
+
+    def validate(self, attrs):
+        check_password_strength(
+            attrs['password'],
+            User(pseudo=attrs['pseudo'], email=attrs['email']),
+            'password',
+        )
+        return attrs
+
+
+class AdminRoleSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    label = serializers.CharField()
+    permissions = serializers.ListField(child=serializers.CharField())
+    is_system = serializers.BooleanField()
+
+
+class AdminRoleMatrixSerializer(serializers.Serializer):
+    resources = serializers.ListField(child=serializers.DictField())
+    actions = serializers.ListField(child=serializers.DictField())
+    roles = AdminRoleSerializer(many=True)
+
+
+class AdminRolePermissionsWriteSerializer(serializers.Serializer):
+    permissions = serializers.ListField(
+        child=serializers.CharField(max_length=40),
+        allow_empty=True,
+        help_text='Liste complète des codes à garder, ex. place.read',
+    )
 

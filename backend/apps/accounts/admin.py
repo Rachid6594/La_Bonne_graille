@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import AdminUserCreationForm, UserChangeForm
 
-from apps.accounts.models import AuthIdentity, User
+from apps.accounts.models import AuthIdentity, Permission, Role, User
 from apps.core.forms import ProcessedImageForm
 
 
@@ -24,6 +24,23 @@ class UserChangeAdminForm(ProcessedImageForm, UserChangeForm):
 class AuthIdentityInline(admin.TabularInline):
     model = AuthIdentity
     extra = 0
+
+
+@admin.register(Permission)
+class PermissionAdmin(admin.ModelAdmin):
+    list_display = ('code', 'resource', 'action', 'label')
+    list_filter = ('resource', 'action')
+    search_fields = ('code', 'label')
+    ordering = ('resource', 'action')
+
+
+@admin.register(Role)
+class RoleAdmin(admin.ModelAdmin):
+    list_display = ('code', 'label', 'is_system', 'created_at')
+    list_filter = ('is_system',)
+    search_fields = ('code', 'label')
+    filter_horizontal = ('permissions',)
+    readonly_fields = ('created_at',)
 
 
 @admin.register(User)

@@ -26,7 +26,7 @@ class UserTests(TestCase):
     def test_superuser_is_admin(self):
         admin = User.objects.create_superuser('admin', 'admin@example.com', 'un-mot-de-passe-solide')
 
-        self.assertEqual(admin.role, User.Role.ADMIN)
+        self.assertEqual(admin.role, User.Role.SUPER_ADMIN)
         self.assertTrue(admin.is_staff)
         self.assertTrue(admin.check_password('un-mot-de-passe-solide'))
 

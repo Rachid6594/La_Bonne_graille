@@ -64,6 +64,23 @@
     <p class="place-description">{{ place.description|linebreaksbr }}</p>
   {% endif %}
 
+  {% if offers %}
+  <section class="offers" aria-labelledby="place-offers-title">
+    <h2 id="place-offers-title">Bons plans</h2>
+    <ul class="offer-grid">
+      {% for offer in offers %}
+        <li class="offer-card">
+          <img src="{{ offer.image.url }}" alt="" width="400" height="240" loading="lazy">
+          <span class="offer-meta">
+            <strong>{% if offer.title %}{{ offer.title }}{% else %}Bon plan{% endif %}</strong>
+            <span class="muted">jusqu’au {{ offer.ends_at|date:"j M Y" }}</span>
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   <section class="infos" aria-label="Informations pratiques">
     <dl>
       {% if place.address %}<dt>Adresse</dt><dd>{{ place.address }}</dd>{% endif %}

@@ -14,7 +14,6 @@ from django.core.files.base import ContentFile
 
 SVG_NS = 'http://www.w3.org/2000/svg'
 XLINK_NS = 'http://www.w3.org/1999/xlink'
-MAX_BYTES = 200 * 1024
 
 ALLOWED_TAGS = {
     'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon',
@@ -59,8 +58,6 @@ def _clean(element) -> None:
 
 def clean_svg(uploaded) -> ContentFile:
     """Renvoie un SVG nettoyé, ou lève ValidationError (message en français)."""
-    if uploaded.size > MAX_BYTES:
-        raise ValidationError(f'Icône trop lourde : {MAX_BYTES // 1024} Ko maximum.')
     raw = uploaded.read()
     try:
         text = raw.decode('utf-8-sig')

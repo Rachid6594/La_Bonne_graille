@@ -4,9 +4,10 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.core.icons import library_keys
+from apps.core.images import process_icon
 from apps.core.models import Category
 from apps.core.svg import clean_svg
-from apps.core.tests.helpers import ApiTestCase, TempMediaMixin, make_admin, make_category
+from apps.core.tests.helpers import ApiTestCase, TempMediaMixin, image_bytes, make_admin, make_category, upload
 
 SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" onload="alert(1)">'
@@ -94,3 +95,27 @@ class AdminCategoryIconApiTests(TempMediaMixin, ApiTestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('icon_file', response.data)
+
+    def test_custom_png_replaces_the_library_icon(self):
+        url = reverse('core:admin-category-icon', args=[self.category.pk])
+
+        response = self.client.post(
+            url,
+            {'icon_file': upload('icone.png', image_bytes('PNG'), 'image/png')},
+            format='multipart',
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data['has_custom_icon'])
+        self.assertIn('/media/categories/icones/', response.data['icon_url'])
+        self.assertTrue(response.data['icon_url'].endswith('.png'))
+        self.category.refresh_from_db()
+        self.assertTrue(self.category.icon_file.name.endswith('.png'))
+
+
+class ProcessIconTests(TestCase):
+    def test_png_is_rewritten_as_png(self):
+        content = process_icon(upload('icone.png', image_bytes('PNG'), 'image/png'))
+
+        self.assertEqual(content.name, 'icone.png')
+        self.assertGreater(len(content.read()), 0)

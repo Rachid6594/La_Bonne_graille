@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils.text import Truncator
 
 from apps.core.icons import DEFAULT_ICON, library_icon_url
-from apps.core.services import CategoryService, PlaceService, ReviewService
+from apps.core.services import CategoryService, OfferService, PlaceService, ReviewService
 
 
 HOME_PLACES_PER_PAGE = 30
@@ -22,6 +22,7 @@ def home(request):
     return render(request, 'core/home.html', {
         'places': places.get_page(request.GET.get('page')),
         'categories': CategoryService().list_for_filters(),
+        'offers': OfferService().list_active()[:12],
         'map_lat': lat,
         'map_lng': lng,
         'map_zoom': settings.MAP_DEFAULT_ZOOM,
@@ -43,6 +44,7 @@ def place_page(request, slug: str):
         # L'aperçu WhatsApp/Facebook exige une adresse complète.
         'og_image': request.build_absolute_uri(photos[0].image.url) if photos else '',
         'reviews': ReviewService().list_published_for_place(place),
+        'offers': OfferService().list_active_for_place(place),
         'summary': _place_summary(place, primary),
         'marker_color': primary.color if primary else settings.MAP_DEFAULT_MARKER_COLOR,
         'marker_icon': primary.icon_url if primary else library_icon_url(DEFAULT_ICON),

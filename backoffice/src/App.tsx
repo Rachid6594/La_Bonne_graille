@@ -10,11 +10,14 @@ import { AuthProvider, useAuth } from '@/lib/auth'
 import { CategoriesPage } from '@/pages/categories'
 import { DashboardPage } from '@/pages/dashboard'
 import { LoginPage } from '@/pages/login'
+import { MapPage } from '@/pages/map'
+import { OffersPage } from '@/pages/offers'
 import { PlaceDetailPage } from '@/pages/place-detail'
 import { ReviewDetailPage } from '@/pages/review-detail'
 import { PlacesPage } from '@/pages/places'
 import { ReportsPage } from '@/pages/reports'
 import { ReviewsPage } from '@/pages/reviews'
+import { RolesPage } from '@/pages/roles'
 import { UsersPage } from '@/pages/users'
 
 const queryClient = new QueryClient({
@@ -56,13 +59,16 @@ export default function App() {
                 }
               >
                 <Route index element={<DashboardPage />} />
+                <Route path="carte" element={<MapPage />} />
                 <Route path="lieux" element={<PlacesPage />} />
                 <Route path="lieux/:id" element={<PlaceDetailPage />} />
                 <Route path="avis" element={<ReviewsPage />} />
                 <Route path="avis/:id" element={<ReviewDetailPage />} />
                 <Route path="signalements" element={<ReportsPage />} />
                 <Route path="categories" element={<CategoriesPage />} />
+                <Route path="bons-plans" element={<OffersPage />} />
                 <Route path="utilisateurs" element={<UsersPage />} />
+                <Route path="roles" element={<RolesPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

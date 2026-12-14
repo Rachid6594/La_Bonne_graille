@@ -11,7 +11,7 @@ PASSWORD = 'Graille-2026-test'
 class AdminCookieAuthTests(ApiTestCase):
     def setUp(self):
         super().setUp()
-        self.admin = make_user('chef', email='chef@example.com', role=User.Role.ADMIN)
+        self.admin = make_user('chef', email='chef@example.com', role=User.Role.SUPER_ADMIN)
         self.admin.set_password(PASSWORD)
         self.admin.save()
 
@@ -28,6 +28,8 @@ class AdminCookieAuthTests(ApiTestCase):
         self.assertIn('access', response.data)
         self.assertNotIn('refresh', response.data)
         self.assertEqual(response.data['user']['pseudo'], 'chef')
+        self.assertEqual(response.data['user']['role'], 'SUPER_ADMIN')
+        self.assertIn('place.read', response.data['permissions'])
         cookie = response.cookies[REFRESH_COOKIE]
         self.assertTrue(cookie['httponly'])
         self.assertEqual(cookie['samesite'], 'Strict')
@@ -42,7 +44,7 @@ class AdminCookieAuthTests(ApiTestCase):
         not_admin = self.admin_login(email='awa@example.com')
 
         self.assertEqual((wrong.status_code, not_admin.status_code), (401, 403))
-        self.assertIn('Administrateur', str(not_admin.data['detail']))
+        self.assertIn('Super Admin', str(not_admin.data['detail']))
         self.assertNotIn(REFRESH_COOKIE, wrong.cookies)
         self.assertNotIn(REFRESH_COOKIE, not_admin.cookies)
 

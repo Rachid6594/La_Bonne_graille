@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { PlusIcon } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
@@ -9,21 +10,42 @@ import { EmptyRow, PageHeader } from '@/components/page-header'
 import { Pager } from '@/components/pager'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { ROLE_LABEL, formatDate, formatDay, loginMethods } from '@/lib/labels'
 import type { AdminUser, Page, Role } from '@/lib/types'
 
+const emptyForm = {
+  pseudo: '',
+  email: '',
+  password: '',
+  role: 'USER' as Role,
+}
+
 export function UsersPage() {
-  const { user: me } = useAuth()
+  const { user: me, can } = useAuth()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const role = params.get('role') ?? ''
   const page = Number(params.get('page') ?? 1)
   const [search, setSearch] = useState(q)
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(emptyForm)
   const queryClient = useQueryClient()
+  const canUpdate = can('user.update')
+  const canCreate = can('user.create')
 
   const { data, isLoading } = useQuery({
     queryKey: ['users', q, role, page],
@@ -41,6 +63,17 @@ export function UsersPage() {
     onError: (error) => toast.error(error.message),
   })
 
+  const create = useMutation({
+    mutationFn: (body: typeof emptyForm) => api.post<AdminUser>('/api/admin/users/', body),
+    onSuccess: (user) => {
+      toast.success(`Compte ${user.pseudo} créé.`)
+      setOpen(false)
+      setForm(emptyForm)
+      void queryClient.invalidateQueries({ queryKey: ['users'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+
   function filter(changes: Record<string, string>) {
     const next = new URLSearchParams(params)
     for (const [key, value] of Object.entries(changes)) {
@@ -49,6 +82,11 @@ export function UsersPage() {
     }
     if (!('page' in changes)) next.delete('page')
     setParams(next)
+  }
+
+  function submitCreate(event: FormEvent) {
+    event.preventDefault()
+    create.mutate(form)
   }
 
   const rows = data?.results ?? []
@@ -71,9 +109,91 @@ export function UsersPage() {
         <NativeSelect value={role} onChange={(e) => filter({ role: e.target.value })} aria-label="Filtrer par rôle">
           <option value="">Tous les rôles</option>
           <option value="USER">Utilisateurs</option>
-          <option value="ADMIN">Administrateurs</option>
+          <option value="SUPER_ADMIN">Super Admin</option>
         </NativeSelect>
+        {canCreate && (
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button />}>
+              <PlusIcon data-icon="inline-start" />
+              Créer
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <form onSubmit={submitCreate} className="flex flex-col gap-4">
+                <DialogHeader>
+                  <DialogTitle>Nouveau compte</DialogTitle>
+                  <DialogDescription>Email + mot de passe. Le compte pourra se connecter immédiatement.</DialogDescription>
+                </DialogHeader>
+                <div className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="new-pseudo">Pseudo</Label>
+                    <Input
+                      id="new-pseudo"
+                      required
+                      minLength={3}
+                      value={form.pseudo}
+                      onChange={(e) => setForm({ ...form, pseudo: e.target.value })}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="new-email">Email</Label>
+                    <Input
+                      id="new-email"
+                      type="email"
+                      required
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="new-password">Mot de passe</Label>
+                    <Input
+                      id="new-password"
+                      type="password"
+                      required
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="new-role">Rôle</Label>
+                    <NativeSelect
+                      id="new-role"
+                      value={form.role}
+                      onChange={(e) => setForm({ ...form, role: e.target.value as Role })}
+                    >
+                      <option value="USER">Utilisateur</option>
+                      <option value="SUPER_ADMIN">Super Admin</option>
+                    </NativeSelect>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                    Annuler
+                  </Button>
+                  <Button type="submit" disabled={create.isPending}>
+                    {create.isPending ? 'Création…' : 'Créer le compte'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
       </PageHeader>
+
+      <div className="flex flex-wrap gap-2">
+        {(['', 'USER', 'SUPER_ADMIN'] as const).map((tab) => (
+          <Button
+            key={tab || 'all'}
+            type="button"
+            size="sm"
+            variant={role === tab ? 'default' : 'outline'}
+            onClick={() => filter({ role: tab })}
+          >
+            {tab === '' ? 'Tous' : ROLE_LABEL[tab]}
+          </Button>
+        ))}
+      </div>
 
       <Table>
         <TableHeader>
@@ -89,7 +209,7 @@ export function UsersPage() {
         <TableBody>
           {rows.map((account) => {
             const isMe = account.id === me?.id
-            const nextRole: Role = account.role === 'ADMIN' ? 'USER' : 'ADMIN'
+            const nextRole: Role = account.role === 'SUPER_ADMIN' ? 'USER' : 'SUPER_ADMIN'
             return (
               <TableRow key={account.id}>
                 <TableCell>
@@ -100,24 +220,28 @@ export function UsersPage() {
                 </TableCell>
                 <TableCell className="hidden lg:table-cell">{loginMethods(account) || <span className="text-muted-foreground">Aucune</span>}</TableCell>
                 <TableCell>
-                  <StatusBadge tone={account.role === 'ADMIN' ? 'brand' : 'neutral'} label={ROLE_LABEL[account.role]} />
+                  <StatusBadge tone={account.role === 'SUPER_ADMIN' ? 'brand' : 'neutral'} label={ROLE_LABEL[account.role]} />
                 </TableCell>
                 <TableCell className="hidden whitespace-nowrap xl:table-cell">{formatDay(account.created_at)}</TableCell>
                 <TableCell className="hidden whitespace-nowrap lg:table-cell">{formatDate(account.last_login)}</TableCell>
                 <TableCell>
-                  {!isMe && (
+                  {!isMe && canUpdate && (
                     <div className="flex justify-end gap-1">
                       <ConfirmButton
-                        title={nextRole === 'ADMIN' ? `Rendre ${account.pseudo} administrateur ?` : `Retirer les droits d'administration de ${account.pseudo} ?`}
+                        title={
+                          nextRole === 'SUPER_ADMIN'
+                            ? `Rendre ${account.pseudo} Super Admin ?`
+                            : `Retirer le Super Admin de ${account.pseudo} ?`
+                        }
                         description={
-                          nextRole === 'ADMIN'
-                            ? 'Ce compte aura accès au backoffice et à l\'admin Django.'
+                          nextRole === 'SUPER_ADMIN'
+                            ? 'Ce compte aura tous les droits backoffice et l\'admin Django.'
                             : 'Ce compte n\'aura plus accès au backoffice.'
                         }
                         confirmLabel="Confirmer"
                         onConfirm={() => update.mutate({ id: account.id, changes: { role: nextRole } })}
                       >
-                        {nextRole === 'ADMIN' ? 'Rendre admin' : 'Retirer admin'}
+                        {nextRole === 'SUPER_ADMIN' ? 'Rendre Super Admin' : 'Retirer Super Admin'}
                       </ConfirmButton>
                       <ConfirmButton
                         variant={account.is_active ? 'destructive' : 'outline'}

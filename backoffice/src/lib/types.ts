@@ -1,9 +1,11 @@
 // Types des réponses de l'API (voir /api/docs/ côté Django).
 
-export type Role = 'USER' | 'ADMIN'
+export type Role = 'USER' | 'SUPER_ADMIN'
+
 export type PlaceStatus = 'PENDING' | 'PUBLISHED' | 'HIDDEN' | 'REJECTED' | 'CLOSED'
 export type ReviewStatus = 'PUBLISHED' | 'HIDDEN'
 export type ReportStatus = 'OPEN' | 'RESOLVED' | 'REJECTED'
+export type OfferStatus = 'DRAFT' | 'PUBLISHED' | 'EXPIRED'
 export type ReportReason = 'CLOSED' | 'WRONG_INFO' | 'INAPPROPRIATE' | 'SPAM' | 'OTHER'
 export type ResolveAction = 'none' | 'hide_review' | 'hide_place' | 'close_place'
 
@@ -33,7 +35,10 @@ export interface Me extends PublicUser {
 export interface AdminAuthResponse {
   access: string
   user: Me
+  /** Codes CRUD, ex. place.read — pour masquer les actions selon le rôle. */
+  permissions: string[]
 }
+
 
 export interface AdminUser extends PublicUser {
   email: string | null
@@ -159,6 +164,20 @@ export interface LibraryIcon {
   key: string
   label: string
   url: string
+}
+
+export interface AdminOffer {
+  id: string
+  title: string
+  description: string
+  discount_percent: number | null
+  image_url: string | null
+  starts_at: string
+  ends_at: string
+  status: OfferStatus
+  place: PlaceSummary
+  place_id: string
+  place_url: string | null
 }
 
 export interface Dashboard {

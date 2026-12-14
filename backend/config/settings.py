@@ -12,7 +12,6 @@ from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.csp import CSP
 from dotenv import load_dotenv
@@ -109,17 +108,29 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # PostgreSQL + PostGIS uniquement (position des lieux, recherche par distance).
 # La base, le rôle et les extensions se créent avec backend/scripts/setup_db.sql (voir le README).
-if not env('DATABASE_URL'):
+_db_name = env('DB_NAME')
+_db_user = env('DB_USER')
+_db_password = env('DB_PASSWORD')
+if not _db_name or not _db_user or not _db_password:
     raise ImproperlyConfigured(
-        'DATABASE_URL manquante, par exemple postgis://graillemap:motdepasse@localhost:5432/graillemap. '
+        'DB_NAME, DB_USER et DB_PASSWORD sont obligatoires. '
         'En local : copie backend/.env.example en backend/.env.'
     )
-DATABASES = {'default': dj_database_url.config(conn_max_age=60, conn_health_checks=True)}
-if DATABASES['default']['ENGINE'] != 'django.contrib.gis.db.backends.postgis':
-    raise ImproperlyConfigured('DATABASE_URL doit commencer par postgis:// (PostgreSQL avec PostGIS).')
-# La base de test est copiée depuis ce modèle, qui contient déjà PostGIS : le rôle n'a pas besoin
-# d'être superutilisateur pour lancer les tests.
-DATABASES['default']['TEST'] = {'TEMPLATE': env('DJANGO_TEST_DB_TEMPLATE', 'template_postgis')}
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.contrib.gis.db.backends.postgis',
+        'NAME': _db_name,
+        'USER': _db_user,
+        'PASSWORD': _db_password,
+        'HOST': env('DB_HOST', 'localhost'),
+        'PORT': env('DB_PORT', '5432'),
+        'CONN_MAX_AGE': 60,
+        'CONN_HEALTH_CHECKS': True,
+        # La base de test est copiée depuis ce modèle, qui contient déjà PostGIS : le rôle n'a pas
+        # besoin d'être superutilisateur pour lancer les tests.
+        'TEST': {'TEMPLATE': env('DJANGO_TEST_DB_TEMPLATE', 'template_postgis')},
+    },
+}
 
 # Sous Windows, GeoDjango utilise les DLL fournies avec PostGIS (voir backend/.env.example).
 if env('GDAL_LIBRARY_PATH'):
@@ -280,6 +291,7 @@ PLAY_STORE_URL = env('PLAY_STORE_URL')  # boutons de téléchargement cachés ta
 APP_STORE_URL = env('APP_STORE_URL')
 MAPLIBRE_VERSION = '6.22.0'
 MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+MAP_STYLE_DARK_URL = 'https://tiles.openfreemap.org/styles/dark'
 MAP_DEFAULT_CENTER = (12.3714, -1.5197)  # Ouagadougou (latitude, longitude)
 MAP_DEFAULT_ZOOM = 12
 MAP_DEFAULT_MARKER_COLOR = '#C45C26'
@@ -317,7 +329,7 @@ def _origin(url: str) -> str:
 # d'erreur de Django contiennent des scripts sans nonce.
 MAPLIBRE_CDN = f'https://unpkg.com/maplibre-gl@{MAPLIBRE_VERSION}/'
 MAP_ORIGINS = sorted({
-    origin for origin in map(_origin, (MAP_STYLE_URL, MAP_TERRAIN_TILES, MAP_SATELLITE_TILES)) if origin
+    origin for origin in map(_origin, (MAP_STYLE_URL, MAP_STYLE_DARK_URL, MAP_TERRAIN_TILES, MAP_SATELLITE_TILES)) if origin
 })
 CSP_POLICY = {
     'default-src': [CSP.SELF],

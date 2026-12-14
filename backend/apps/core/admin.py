@@ -152,7 +152,11 @@ class ReportAdmin(admin.ModelAdmin):
 
 @admin.register(Offer)
 class OfferAdmin(admin.ModelAdmin):
-    list_display = ('title', 'place', 'discount_percent', 'starts_at', 'ends_at', 'status')
+    list_display = ('title', 'place', 'starts_at', 'ends_at', 'status', 'has_image')
     list_filter = ('status',)
     search_fields = ('title', 'place__name')
     autocomplete_fields = ('place',)
+
+    @admin.display(boolean=True, description='Image')
+    def has_image(self, offer):
+        return bool(offer.image)

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { EyeIcon, EyeOffIcon } from 'lucide-react'
 import { Navigate } from 'react-router'
 
 import { LogoMark, Wordmark } from '@/components/logo'
@@ -11,6 +12,7 @@ export function LoginPage() {
   const { user, login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -31,14 +33,14 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-svh grid-rows-[auto_1fr] md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:grid-rows-none">
-      <aside className="flex flex-col justify-between gap-8 bg-sidebar px-6 py-5 text-sidebar-foreground md:p-12">
-        <div className="flex items-center gap-3 text-white">
+      <aside className="flex flex-col justify-between gap-8 bg-primary px-6 py-5 text-primary-foreground md:p-12">
+        <div className="flex items-center gap-3">
           <LogoMark className="size-11" />
-          <Wordmark className="text-2xl" />
+          <Wordmark className="text-2xl text-white" />
         </div>
         <div className="hidden max-w-sm md:block">
           <p className="font-heading text-3xl leading-tight font-bold text-white md:text-4xl">Les lieux proposés passent par ici avant d'arriver sur la carte.</p>
-          <p className="mt-3 text-sm">Espace de modération : lieux proposés, avis, signalements.</p>
+          <p className="mt-3 text-sm text-white/75">Espace de modération : lieux proposés, avis, signalements.</p>
         </div>
       </aside>
       <main className="flex items-center justify-center p-6 md:p-12">
@@ -52,14 +54,28 @@ export function LoginPage() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="password">Mot de passe</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                </Button>
+              </div>
             </div>
             {error && (
               <p role="alert" className="text-sm text-destructive">

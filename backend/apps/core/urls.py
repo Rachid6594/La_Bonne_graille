@@ -89,4 +89,14 @@ urlpatterns = [
         admin_api.AdminCategoryIconLibraryAPIView.as_view(),
         name='admin-category-icons',
     ),
+    path('api/admin/offers/', admin_api.AdminOfferListAPIView.as_view(), name='admin-offer-list'),
+    path('api/admin/offers/status/', admin_api.AdminOfferStatusAPIView.as_view(), name='admin-offer-status'),
+    path('api/admin/offers/delete/', admin_api.AdminOfferDeleteAPIView.as_view(), name='admin-offer-delete'),
+    path('api/admin/offers/<uuid:pk>/', admin_api.AdminOfferDetailAPIView.as_view(), name='admin-offer-detail'),
+    path(
+        'api/admin/offers/<uuid:pk>/image/',
+        admin_api.AdminOfferImageAPIView.as_view(),
+        name='admin-offer-image',
+    ),
+    path('api/offers/', api.OfferListAPIView.as_view(), name='offer-list'),
 ]

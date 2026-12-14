@@ -158,7 +158,7 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
             {fieldError('icon')}
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="cat-icon-file">Ou une icône à soi (fichier SVG, remplace celle de la bibliothèque)</Label>
+            <Label htmlFor="cat-icon-file">Ou une icône à soi (SVG ou PNG, remplace celle de la bibliothèque)</Label>
             {category?.has_custom_icon && !removeIconFile && !iconFile ? (
               <div className="flex items-center gap-2 text-sm">
                 <CategoryIcon url={category.icon_url} color={draft.color} />
@@ -171,7 +171,7 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
               <Input
                 id="cat-icon-file"
                 type="file"
-                accept="image/svg+xml,.svg"
+                accept="image/svg+xml,.svg,image/png,.png"
                 onChange={(e) => setIconFile(e.target.files?.[0] ?? null)}
               />
             )}

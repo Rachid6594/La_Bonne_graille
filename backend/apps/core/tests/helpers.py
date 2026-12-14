@@ -18,7 +18,7 @@ def make_user(pseudo: str = 'awa', **kwargs) -> User:
 
 
 def make_admin(pseudo: str = 'admin') -> User:
-    return User.objects.create_user(pseudo, role=User.Role.ADMIN)
+    return User.objects.create_user(pseudo, role=User.Role.SUPER_ADMIN)
 
 
 def make_place(**kwargs) -> Place:

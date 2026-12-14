@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import PublicUserSerializer, absolute_media_url
 from apps.core.icons import DEFAULT_ICON, library_icon_url, library_keys
-from apps.core.models import Category, Place, Report, Review
+from apps.core.models import Category, Offer, Place, Report, Review
 
 
 def _request(serializer):
@@ -55,7 +55,7 @@ class AdminCategorySerializer(CategorySerializer):
 
 
 class IconUploadSerializer(serializers.Serializer):
-    icon_file = serializers.FileField(help_text='Fichier SVG (200 Ko maximum), nettoyé à l\'envoi')
+    icon_file = serializers.FileField(help_text='Fichier SVG ou PNG')
 
 
 class IconLibrarySerializer(serializers.Serializer):
@@ -333,6 +333,50 @@ class AdminReviewDetailSerializer(AdminReviewSerializer):
 
 
 # Carte
+
+
+# Bons plans
+
+
+class OfferSerializer(serializers.ModelSerializer):
+    image_url = serializers.SerializerMethodField()
+    place = PlaceSummarySerializer(read_only=True)
+    place_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Offer
+        fields = [
+            'id', 'title', 'description', 'discount_percent', 'image_url',
+            'starts_at', 'ends_at', 'status', 'place', 'place_url',
+        ]
+
+    def get_image_url(self, offer) -> str | None:
+        return absolute_media_url(_request(self), offer.image)
+
+    def get_place_url(self, offer) -> str | None:
+        url = offer.place.get_absolute_url()
+        return absolute_url(_request(self), url)
+
+
+class AdminOfferSerializer(OfferSerializer):
+    place_id = serializers.UUIDField(source='place.id', read_only=True)
+
+    class Meta(OfferSerializer.Meta):
+        fields = OfferSerializer.Meta.fields + ['place_id']
+
+
+class AdminOfferWriteSerializer(serializers.Serializer):
+    place = serializers.UUIDField()
+    title = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    description = serializers.CharField(required=False, allow_blank=True)
+    discount_percent = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=100)
+    starts_at = serializers.DateTimeField()
+    ends_at = serializers.DateTimeField()
+    status = serializers.ChoiceField(choices=Offer.Status.choices, required=False)
+
+
+class AdminOfferStatusSerializer(BulkIdsSerializer):
+    status = serializers.ChoiceField(Offer.Status.choices)
 
 
 def places_to_geojson(places) -> dict:

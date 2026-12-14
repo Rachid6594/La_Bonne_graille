@@ -46,6 +46,25 @@
   </div>
 </section>
 
+{% if offers %}
+<section class="offers reveal" id="bons-plans" aria-labelledby="offers-title">
+  <h2 id="offers-title">Bons plans</h2>
+  <ul class="offer-grid">
+    {% for offer in offers %}
+      <li class="offer-card reveal">
+        <a href="{{ offer.place.get_absolute_url }}">
+          <img src="{{ offer.image.url }}" alt="" width="400" height="240" loading="lazy">
+          <span class="offer-meta">
+            <strong>{{ offer.place.name }}</strong>
+            <span class="muted">jusqu’au {{ offer.ends_at|date:"j M Y" }}</span>
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section class="places reveal" id="lieux" aria-labelledby="places-title">
   <h2 id="places-title">Tous les lieux <span class="muted count">{{ places.paginator.count }}</span></h2>
   {% if places %}

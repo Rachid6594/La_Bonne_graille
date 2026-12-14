@@ -325,6 +325,18 @@ main {
 }
 
 /* Pastille d'un lieu sur la carte de sa page (même dessin que sur la carte d'accueil) */
+.pin--bare {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  width: 44px;
+  height: 44px;
+}
+.pin--bare img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .pin {
   display: grid;
   place-items: center;
@@ -433,6 +445,51 @@ main {
   margin: 0.2rem 0 0;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+/* Bons plans */
+
+.offers {
+  margin-top: 2rem;
+  background: var(--surface);
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radius);
+}
+
+.offers h2 {
+  margin-top: 0;
+}
+
+.offer-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.offer-card a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.offer-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--muted, #eee);
+}
+
+.offer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.55rem;
+  font-size: 0.92rem;
 }
 
 /* Liste des lieux */

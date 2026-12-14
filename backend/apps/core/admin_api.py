@@ -1,6 +1,6 @@
 """
 API d'administration utilisée par le backoffice React (/api/admin/...).
-Toutes les vues exigent un compte ADMIN.
+Les vues exigent les permissions CRUD RBAC (HasPermission) par ressource.
 """
 
 from uuid import UUID
@@ -13,13 +13,16 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsAdminRole
+from apps.accounts.permissions import HasPermission, IsStaffBackoffice
 from apps.accounts.serializers import ImageUploadSerializer
 from apps.core.icons import library
 from apps.core.models import Place, Report, Review
 from apps.core.serializers import (
     AdminCategorySerializer,
     AdminCategoryVisibilitySerializer,
+    AdminOfferSerializer,
+    AdminOfferStatusSerializer,
+    AdminOfferWriteSerializer,
     AdminPlaceSerializer,
     AdminPlaceStatusSerializer,
     AdminPlaceWriteSerializer,
@@ -32,11 +35,20 @@ from apps.core.serializers import (
     ReportResolveSerializer,
     absolute_url,
 )
-from apps.core.services import CategoryService, PlaceService, ReportService, ReviewService, StatsService
+from apps.core.services import (
+    CategoryService, OfferService, PlaceService, ReportService, ReviewService, StatsService,
+)
 
 
 class AdminAPIView(APIView):
-    permission_classes = [IsAdminRole]
+    """Base staff ; les sous-classes fixent `required_permissions` + HasPermission."""
+
+    permission_classes = [IsStaffBackoffice]
+
+
+class AdminResourceAPIView(APIView):
+    # Staff d'abord (exclut USER), puis permission CRUD fine.
+    permission_classes = [IsStaffBackoffice, HasPermission]
 
 
 class AdminDashboardAPIView(AdminAPIView):
@@ -55,7 +67,8 @@ class AdminDashboardAPIView(AdminAPIView):
 ]))
 class AdminPlaceListAPIView(generics.ListAPIView):
     serializer_class = AdminPlaceSerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {'GET': ('place', 'read')}
 
     def get_queryset(self):
         params = self.request.query_params
@@ -64,7 +77,13 @@ class AdminPlaceListAPIView(generics.ListAPIView):
         )
 
 
-class AdminPlaceDetailAPIView(AdminAPIView):
+class AdminPlaceDetailAPIView(AdminResourceAPIView):
+    required_permissions = {
+        'GET': ('place', 'read'),
+        'PATCH': ('place', 'update'),
+        'DELETE': ('place', 'delete'),
+    }
+
     def get_place(self, pk):
         place = PlaceService().admin_search().filter(pk=pk).first()
         if place is None:
@@ -100,16 +119,20 @@ def bulk_data(request, serializer_class=BulkIdsSerializer) -> dict:
     return serializer.validated_data
 
 
-class AdminPlaceDeleteAPIView(AdminAPIView):
+class AdminPlaceDeleteAPIView(AdminResourceAPIView):
     """Supprimer plusieurs lieux, avec leurs photos, avis et signalements."""
+
+    required_permissions = {'POST': ('place', 'delete')}
 
     @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
     def post(self, request):
         return Response({'deleted': PlaceService().delete_places(bulk_data(request)['ids'])})
 
 
-class AdminPlaceStatusAPIView(AdminAPIView):
+class AdminPlaceStatusAPIView(AdminResourceAPIView):
     """Changer le statut de plusieurs lieux d'un coup (publier, rejeter, fermer)."""
+
+    required_permissions = {'POST': ('place', 'update')}
 
     @extend_schema(tags=['admin'], request=AdminPlaceStatusSerializer, responses={200: dict})
     def post(self, request):
@@ -132,7 +155,8 @@ class AdminReviewListAPIView(generics.ListAPIView):
     """Avis triés par nombre de signalements ouverts, puis du plus récent au plus ancien."""
 
     serializer_class = AdminReviewSerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {'GET': ('review', 'read')}
 
     def get_queryset(self):
         params = self.request.query_params
@@ -148,8 +172,10 @@ class AdminReviewListAPIView(generics.ListAPIView):
         )
 
 
-class AdminReviewDetailAPIView(AdminAPIView):
+class AdminReviewDetailAPIView(AdminResourceAPIView):
     """Un avis avec tous ses signalements (aucun si personne ne l'a signalé)."""
+
+    required_permissions = {'GET': ('review', 'read')}
 
     @extend_schema(tags=['admin'], responses={200: AdminReviewDetailSerializer})
     def get(self, request, pk):
@@ -160,9 +186,10 @@ class AdminReviewDetailAPIView(AdminAPIView):
         return Response(AdminReviewDetailSerializer(review, context={'request': request}).data)
 
 
-class AdminReviewModerationAPIView(AdminAPIView):
+class AdminReviewModerationAPIView(AdminResourceAPIView):
     """Masquer (et clore leurs signalements) ou republier plusieurs avis."""
 
+    required_permissions = {'POST': ('review', 'update')}
     moderation = ''
 
     @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
@@ -178,8 +205,10 @@ class AdminReviewModerationAPIView(AdminAPIView):
         return Response({'updated': updated})
 
 
-class AdminReviewDeleteAPIView(AdminAPIView):
+class AdminReviewDeleteAPIView(AdminResourceAPIView):
     """Supprimer plusieurs avis, avec leurs photos et signalements."""
+
+    required_permissions = {'POST': ('review', 'delete')}
 
     @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
     def post(self, request):
@@ -203,14 +232,17 @@ class AdminReviewPublishAPIView(AdminReviewModerationAPIView):
 ]))
 class AdminReportListAPIView(generics.ListAPIView):
     serializer_class = AdminReportSerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {'GET': ('report', 'read')}
 
     def get_queryset(self):
         params = self.request.query_params
         return ReportService().admin_search(status=params.get('status', ''), target=params.get('target', ''))
 
 
-class AdminReportActionAPIView(AdminAPIView):
+class AdminReportActionAPIView(AdminResourceAPIView):
+    required_permissions = {'POST': ('report', 'update')}
+
     def get_report(self, pk):
         report = ReportService().get(pk)
         if report is None:
@@ -232,9 +264,10 @@ class AdminReportResolveAPIView(AdminReportActionAPIView):
         return self.report_response(pk)
 
 
-class AdminReportBulkAPIView(AdminAPIView):
+class AdminReportBulkAPIView(AdminResourceAPIView):
     """Traiter (sans sanction) ou rejeter plusieurs signalements ; ceux déjà traités ne changent pas."""
 
+    required_permissions = {'POST': ('report', 'update')}
     decision = ''
 
     @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
@@ -272,7 +305,11 @@ class AdminCategoryListAPIView(generics.ListCreateAPIView):
     """Toutes les catégories, actives ou non. L'image s'envoie ensuite sur .../image/."""
 
     serializer_class = AdminCategorySerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {
+        'GET': ('category', 'read'),
+        'POST': ('category', 'create'),
+    }
     pagination_class = None
 
     def get_queryset(self):
@@ -282,8 +319,10 @@ class AdminCategoryListAPIView(generics.ListCreateAPIView):
         serializer.instance = CategoryService().create(**serializer.validated_data)
 
 
-class AdminCategoryVisibilityAPIView(AdminAPIView):
+class AdminCategoryVisibilityAPIView(AdminResourceAPIView):
     """Afficher ou masquer plusieurs catégories pour les utilisateurs."""
+
+    required_permissions = {'POST': ('category', 'update')}
 
     @extend_schema(tags=['admin'], request=AdminCategoryVisibilitySerializer, responses={200: dict})
     def post(self, request):
@@ -291,8 +330,10 @@ class AdminCategoryVisibilityAPIView(AdminAPIView):
         return Response({'updated': CategoryService().set_active(data['ids'], data['is_active'])})
 
 
-class AdminCategoryDeleteAPIView(AdminAPIView):
+class AdminCategoryDeleteAPIView(AdminResourceAPIView):
     """Supprimer plusieurs catégories. Celles qu'un lieu utilise encore sont gardées et listées dans `kept`."""
+
+    required_permissions = {'POST': ('category', 'delete')}
 
     @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
     def post(self, request):
@@ -307,7 +348,12 @@ class AdminCategoryDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     """DELETE renvoie 400 si la catégorie est encore utilisée : la désactiver à la place."""
 
     serializer_class = AdminCategorySerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {
+        'GET': ('category', 'read'),
+        'PATCH': ('category', 'update'),
+        'DELETE': ('category', 'delete'),
+    }
     http_method_names = ['get', 'patch', 'delete']
 
     def get_queryset(self):
@@ -320,7 +366,11 @@ class AdminCategoryDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
         CategoryService().delete(instance)
 
 
-class AdminCategoryImageAPIView(AdminAPIView):
+class AdminCategoryImageAPIView(AdminResourceAPIView):
+    required_permissions = {
+        'POST': ('category', 'update'),
+        'DELETE': ('category', 'update'),
+    }
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_category(self, pk):
@@ -369,10 +419,117 @@ class AdminCategoryIconAPIView(AdminCategoryImageAPIView):
         return self.category_response(pk)
 
 
-class AdminCategoryIconLibraryAPIView(AdminAPIView):
+class AdminCategoryIconLibraryAPIView(AdminResourceAPIView):
     """Icônes disponibles dans la bibliothèque (fichiers de static/icons/categories/)."""
+
+    required_permissions = {'GET': ('category', 'read')}
 
     @extend_schema(tags=['admin'], responses={200: IconLibrarySerializer(many=True)})
     def get(self, request):
         icons = [{**icon, 'url': absolute_url(request, icon['url'])} for icon in library()]
         return Response(IconLibrarySerializer(icons, many=True).data)
+
+
+# Bons plans
+
+
+@extend_schema_view(get=extend_schema(tags=['admin']), post=extend_schema(tags=['admin']))
+class AdminOfferListAPIView(generics.ListCreateAPIView):
+    """Bons plans : image + dates + lieu. L'image s'envoie ensuite sur .../image/."""
+
+    serializer_class = AdminOfferSerializer
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {
+        'GET': ('offer', 'read'),
+        'POST': ('offer', 'create'),
+    }
+    pagination_class = None
+
+    def get_queryset(self):
+        return OfferService().list_admin()
+
+    def create(self, request, *args, **kwargs):
+        writer = AdminOfferWriteSerializer(data=request.data)
+        writer.is_valid(raise_exception=True)
+        offer = OfferService().create(**writer.validated_data)
+        return Response(
+            AdminOfferSerializer(offer, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AdminOfferStatusAPIView(AdminResourceAPIView):
+    required_permissions = {'POST': ('offer', 'update')}
+
+    @extend_schema(tags=['admin'], request=AdminOfferStatusSerializer, responses={200: dict})
+    def post(self, request):
+        data = bulk_data(request, AdminOfferStatusSerializer)
+        return Response({'updated': OfferService().set_status(data['ids'], data['status'])})
+
+
+class AdminOfferDeleteAPIView(AdminResourceAPIView):
+    required_permissions = {'POST': ('offer', 'delete')}
+
+    @extend_schema(tags=['admin'], request=BulkIdsSerializer, responses={200: dict})
+    def post(self, request):
+        return Response({'deleted': OfferService().delete_many(bulk_data(request)['ids'])})
+
+
+@extend_schema_view(
+    get=extend_schema(tags=['admin']), patch=extend_schema(tags=['admin']), delete=extend_schema(tags=['admin']),
+)
+class AdminOfferDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = AdminOfferSerializer
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {
+        'GET': ('offer', 'read'),
+        'PATCH': ('offer', 'update'),
+        'DELETE': ('offer', 'delete'),
+    }
+    http_method_names = ['get', 'patch', 'delete']
+
+    def get_queryset(self):
+        return OfferService().list_admin()
+
+    def update(self, request, *args, **kwargs):
+        offer = self.get_object()
+        writer = AdminOfferWriteSerializer(data=request.data, partial=True)
+        writer.is_valid(raise_exception=True)
+        OfferService().update(offer, **writer.validated_data)
+        return Response(AdminOfferSerializer(self.get_object(), context={'request': request}).data)
+
+    def perform_destroy(self, instance):
+        OfferService().delete(instance)
+
+
+class AdminOfferImageAPIView(AdminResourceAPIView):
+    required_permissions = {
+        'POST': ('offer', 'update'),
+        'DELETE': ('offer', 'update'),
+    }
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_offer(self, pk):
+        offer = OfferService().get(pk)
+        if offer is None:
+            raise NotFound('Bon plan introuvable.')
+        return offer
+
+    def offer_response(self, pk):
+        return Response(AdminOfferSerializer(self.get_offer(pk), context={'request': self.request}).data)
+
+    @extend_schema(tags=['admin'], request=ImageUploadSerializer, responses={200: AdminOfferSerializer})
+    def post(self, request, pk):
+        offer = self.get_offer(pk)
+        serializer = ImageUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            OfferService().set_image(offer, serializer.validated_data['image'])
+        except DjangoValidationError as exc:
+            raise ValidationError({'image': exc.messages}) from exc
+        return self.offer_response(pk)
+
+    @extend_schema(tags=['admin'], responses={200: AdminOfferSerializer})
+    def delete(self, request, pk):
+        OfferService().remove_image(self.get_offer(pk))
+        return self.offer_response(pk)

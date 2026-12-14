@@ -6,17 +6,23 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import TokenError
 
 from apps.accounts.api import PublicAuthAPIView
-from apps.accounts.models import User
-from apps.accounts.permissions import IsAdminRole
+from apps.accounts.models import Role, User
+from apps.accounts.permissions import HasPermission, IsStaffBackoffice
+from apps.accounts.rbac import catalog_payload, permission_codes, set_role_permissions
 from apps.accounts.repositories import UserRepository
 from apps.accounts.serializers import (
     AccessTokenSerializer,
     AdminAuthResponseSerializer,
+    AdminRoleMatrixSerializer,
+    AdminRolePermissionsWriteSerializer,
+    AdminRoleSerializer,
+    AdminUserCreateSerializer,
     AdminUserSerializer,
     LoginSerializer,
     MeSerializer,
 )
 from apps.accounts.services import AccountService, AuthError, AuthService, NotAdminError
+from apps.core.exceptions import DomainError
 
 # Connexion du backoffice. Le jeton de rafraîchissement vit dans un cookie que le JavaScript ne peut pas lire
 # (HttpOnly) : un script injecté dans le backoffice ne peut pas le voler. Le cookie n'est envoyé qu'aux adresses
@@ -43,14 +49,14 @@ def delete_refresh_cookie(response: Response) -> None:
 
 
 class AdminLoginAPIView(PublicAuthAPIView):
-    """Connexion au backoffice, réservée aux comptes Administrateur."""
+    """Connexion au backoffice, réservée aux comptes avec accès staff (Super Admin)."""
 
     throttle_scope = 'auth'
 
     @extend_schema(
         request=LoginSerializer,
         responses={200: AdminAuthResponseSerializer, 401: OpenApiResponse(description='Identifiants incorrects'),
-                   403: OpenApiResponse(description="Le compte n'est pas administrateur")},
+                   403: OpenApiResponse(description="Le compte n'a pas accès au backoffice")},
         tags=['admin'],
     )
     def post(self, request):
@@ -63,7 +69,11 @@ class AdminLoginAPIView(PublicAuthAPIView):
         except AuthError as exc:
             raise AuthenticationFailed(str(exc)) from exc
         tokens = AuthService.tokens_for(user)
-        response = Response({'access': tokens['access'], 'user': MeSerializer(user, context={'request': request}).data})
+        response = Response({
+            'access': tokens['access'],
+            'user': MeSerializer(user, context={'request': request}).data,
+            'permissions': permission_codes(user.role),
+        })
         set_refresh_cookie(response, tokens['refresh'])
         return response
 
@@ -107,17 +117,24 @@ class AdminLogoutAPIView(PublicAuthAPIView):
         return response
 
 
-@extend_schema_view(get=extend_schema(
-    tags=['admin'],
-    parameters=[
-        OpenApiParameter('q', str, description='Recherche dans le pseudo et l\'email'),
-        OpenApiParameter('role', str, enum=[c for c, _ in User.Role.choices]),
-        OpenApiParameter('is_active', bool),
-    ],
-))
-class AdminUserListAPIView(generics.ListAPIView):
+@extend_schema_view(
+    get=extend_schema(
+        tags=['admin'],
+        parameters=[
+            OpenApiParameter('q', str, description='Recherche dans le pseudo et l\'email'),
+            OpenApiParameter('role', str, enum=[c for c, _ in User.Role.choices]),
+            OpenApiParameter('is_active', bool),
+        ],
+    ),
+    post=extend_schema(tags=['admin'], request=AdminUserCreateSerializer, responses={201: AdminUserSerializer}),
+)
+class AdminUserListAPIView(generics.ListCreateAPIView):
     serializer_class = AdminUserSerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {
+        'GET': ('user', 'read'),
+        'POST': ('user', 'create'),
+    }
 
     def get_queryset(self):
         params = self.request.query_params
@@ -128,6 +145,72 @@ class AdminUserListAPIView(generics.ListAPIView):
             is_active=None if is_active in (None, '') else is_active.lower() == 'true',
         )
 
+    def get_serializer_class(self):
+        if self.request.method == 'POST':
+            return AdminUserCreateSerializer
+        return AdminUserSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = AdminUserCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = AccountService().create_user(**serializer.validated_data)
+        return Response(
+            AdminUserSerializer(user, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+@extend_schema(tags=['admin'], responses={200: AdminRoleMatrixSerializer})
+class AdminRoleListAPIView(generics.ListAPIView):
+    """Matrice rôles × permissions (catalogue + attributions en base)."""
+
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {'GET': ('user', 'read')}
+    pagination_class = None
+    serializer_class = AdminRoleMatrixSerializer
+
+    def get_queryset(self):
+        return Role.objects.none()
+
+    def list(self, request, *args, **kwargs):
+        roles = [
+            {
+                'code': role.code,
+                'label': role.label,
+                'permissions': permission_codes(role.code),
+                'is_system': role.is_system,
+            }
+            for role in Role.objects.order_by('code')
+        ]
+        payload = {**catalog_payload(), 'roles': roles}
+        return Response(AdminRoleMatrixSerializer(payload).data)
+
+
+class AdminRolePermissionsAPIView(generics.GenericAPIView):
+    """Remplace les permissions d'un rôle (attribuer / retirer)."""
+
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {'PUT': ('user', 'update')}
+    serializer_class = AdminRolePermissionsWriteSerializer
+
+    @extend_schema(tags=['admin'], request=AdminRolePermissionsWriteSerializer, responses={200: AdminRoleSerializer})
+    def put(self, request, code):
+        writer = AdminRolePermissionsWriteSerializer(data=request.data)
+        writer.is_valid(raise_exception=True)
+        try:
+            permissions = set_role_permissions(code, writer.validated_data['permissions'])
+        except DomainError as exc:
+            raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
+        role = Role.objects.filter(code=code).first()
+        if role is None:
+            raise ValidationError({'code': ['Rôle introuvable.']})
+        return Response({
+            'code': role.code,
+            'label': role.label,
+            'permissions': permissions,
+            'is_system': role.is_system,
+        })
+
 
 @extend_schema_view(
     get=extend_schema(tags=['admin']),
@@ -137,7 +220,11 @@ class AdminUserDetailAPIView(generics.RetrieveUpdateAPIView):
     """Changer le rôle d'un utilisateur ou le désactiver (il est alors déconnecté partout)."""
 
     serializer_class = AdminUserSerializer
-    permission_classes = [IsAdminRole]
+    permission_classes = [IsStaffBackoffice, HasPermission]
+    required_permissions = {
+        'GET': ('user', 'read'),
+        'PATCH': ('user', 'update'),
+    }
     http_method_names = ['get', 'patch']
 
     def get_queryset(self):
@@ -147,7 +234,7 @@ class AdminUserDetailAPIView(generics.RetrieveUpdateAPIView):
         user = serializer.instance
         data = serializer.validated_data
         if user == self.request.user and (
-            data.get('role', user.role) != User.Role.ADMIN or data.get('is_active', True) is False
+            data.get('role', user.role) != User.Role.SUPER_ADMIN or data.get('is_active', True) is False
         ):
             raise ValidationError('Tu ne peux pas retirer tes propres droits ni désactiver ton compte.')
         AccountService().update_profile(user, **data)

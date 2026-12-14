@@ -3,7 +3,7 @@ from uuid import UUID
 from django.conf import settings
 from django.db import transaction
 
-from apps.accounts.models import User
+from apps.accounts.rbac import can_access_backoffice, user_has_perm
 from apps.core.exceptions import DomainError
 from apps.core.images import process_image
 from apps.core.models import Place
@@ -60,18 +60,19 @@ class PlaceService:
 
     @staticmethod
     def is_admin(user) -> bool:
-        return bool(user and user.is_authenticated and user.role == User.Role.ADMIN)
+        """Staff avec droit de mise à jour des lieux (ex. Super Admin)."""
+        return can_access_backoffice(user) and user_has_perm(user, 'place', 'update')
 
     @staticmethod
     def can_edit(user, place: Place) -> bool:
-        """Admin, ou créateur tant que le lieu attend la validation."""
-        if user.role == User.Role.ADMIN:
+        """Staff place.update, ou créateur tant que le lieu attend la validation."""
+        if PlaceService.is_admin(user):
             return True
         return place.created_by_id == user.pk and place.status == Place.Status.PENDING
 
     @staticmethod
     def can_manage_photos(user, place: Place) -> bool:
-        return user.role == User.Role.ADMIN or place.created_by_id == user.pk
+        return PlaceService.is_admin(user) or place.created_by_id == user.pk
 
     # Écriture
 

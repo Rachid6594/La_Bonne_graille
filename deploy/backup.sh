@@ -43,8 +43,13 @@ save() {
 }
 
 SAVED=()
-# pg_dump comprend les adresses postgresql:// ; DATABASE_URL utilise le schéma postgis:// de Django.
-save "$DEST/db-$STAMP.dump" pg_dump --format=custom "${DATABASE_URL/postgis:/postgresql:}"
+: "${DB_HOST:=localhost}"
+: "${DB_PORT:=5432}"
+: "${DB_NAME:?DB_NAME manquante}"
+: "${DB_USER:?DB_USER manquante}"
+: "${DB_PASSWORD:?DB_PASSWORD manquante}"
+export PGPASSWORD="$DB_PASSWORD"
+save "$DEST/db-$STAMP.dump" pg_dump --format=custom -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME"
 save "$DEST/media-$STAMP.tar.gz" tar -czf - -C "$(dirname "$DJANGO_MEDIA_ROOT")" "$(basename "$DJANGO_MEDIA_ROOT")"
 
 find "$DEST" -type f -mtime +"$KEEP_DAYS" -delete

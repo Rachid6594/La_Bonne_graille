@@ -40,8 +40,8 @@ pip install -r backend/requirements.txt
 copy backend\.env.example backend\.env
 ```
 
-Dans `backend/.env`, choisir un mot de passe dans `DATABASE_URL` et vérifier les chemins `GDAL_LIBRARY_PATH`,
-`GEOS_LIBRARY_PATH` et `PROJ_DATA` (Windows seulement, ils dépendent des versions de PostgreSQL et PostGIS installées).
+Dans `backend/.env`, renseigner `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` et vérifier les chemins
+`GDAL_LIBRARY_PATH`, `GEOS_LIBRARY_PATH` et `PROJ_DATA` (Windows seulement, selon les versions PostgreSQL / PostGIS).
 
 Créer la base (rôle, base, extensions PostGIS et unaccent, modèle pour les tests). Le mot de passe demandé est celui du
 superutilisateur `postgres` choisi à l'installation de PostgreSQL :

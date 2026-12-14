@@ -21,7 +21,11 @@ jobs:
     env:
       DJANGO_DEBUG: 'true'
       DJANGO_SECRET_KEY: ci-only-not-a-secret-key-for-tests-only
-      DATABASE_URL: postgis://graillemap:ci-password@localhost:5432/graillemap
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      DB_NAME: graillemap
+      DB_USER: graillemap
+      DB_PASSWORD: ci-password
     steps:
       - uses: actions/checkout@v5
 

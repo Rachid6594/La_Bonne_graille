@@ -11,6 +11,29 @@ var PIN_SIZE = 34; // pixels CSS
 var COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 var DEFAULT_COLOR = '#c45c26';
 
+// OpenFreeMap : on garde les repères OSM utiles (monuments, gares, hôpitaux…) pour s’orienter,
+// et on retire seulement la restauration / boissons qui doublonnent GrailleMap.
+var FOOD_POI_CLASSES = ['fast_food', 'cafe', 'bar', 'beer', 'ice_cream', 'alcohol_shop'];
+var FOOD_POI_SUBCLASSES = [
+  'restaurant', 'fast_food', 'food_court', 'cafe', 'bar', 'pub', 'biergarten',
+  'nightclub', 'ice_cream', 'bbq'
+];
+
+function hideBasemapPois(map) {
+  var foodFilter = [
+    'all',
+    ['!', ['in', ['get', 'class'], ['literal', FOOD_POI_CLASSES]]],
+    ['!', ['in', ['get', 'subclass'], ['literal', FOOD_POI_SUBCLASSES]]]
+  ];
+  var layers = map.getStyle().layers || [];
+  for (var i = 0; i < layers.length; i++) {
+    var layer = layers[i];
+    if (layer['source-layer'] !== 'poi') continue;
+    var existing = map.getFilter(layer.id);
+    map.setFilter(layer.id, existing ? ['all', existing, foodFilter] : foodFilter);
+  }
+}
+
 function safeColor(color) {
   return COLOR_PATTERN.test(color) ? color : DEFAULT_COLOR;
 }
@@ -29,13 +52,28 @@ function loadIcon(url) {
   return iconCache[url];
 }
 
-// Pastille ronde : fond blanc, anneau de la couleur de la catégorie, icône SVG au centre.
-function drawPin(color, icon, pixelRatio) {
-  var size = PIN_SIZE * pixelRatio;
+// PNG / fichiers media : l'illustration seule. SVG bibliothèque : pastille blanche + anneau.
+function isRasterIcon(url) {
+  return /\.png(\?|$)/i.test(url || '') || (
+    (url || '').indexOf('/media/') !== -1 && !/\.svg(\?|$)/i.test(url || '')
+  );
+}
+
+function drawPin(color, icon, pixelRatio, bare) {
+  var size = (bare ? PIN_SIZE + 10 : PIN_SIZE) * pixelRatio;
   var canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   var ctx = canvas.getContext('2d');
+  if (bare) {
+    if (icon) {
+      var scale = Math.min(size / icon.width, size / icon.height);
+      var w = icon.width * scale;
+      var h = icon.height * scale;
+      ctx.drawImage(icon, (size - w) / 2, (size - h) / 2, w, h);
+    }
+    return ctx.getImageData(0, 0, size, size);
+  }
   var radius = size / 2 - 2 * pixelRatio;
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, radius, 0, 2 * Math.PI);
@@ -60,11 +98,12 @@ function registerPinImages(map) {
     var parts = id.split('|');
     var color = parts[1];
     var url = parts.slice(2).join('|');
+    var bare = isRasterIcon(url);
     var ratio = Math.min(Math.ceil(window.devicePixelRatio || 1), 3);
-    map.addImage(id, drawPin(color, null, ratio), { pixelRatio: ratio });
+    map.addImage(id, drawPin(color, null, ratio, bare), { pixelRatio: ratio });
     if (!url) return;
     loadIcon(url).then(function (icon) {
-      if (icon && map.hasImage(id)) map.updateImage(id, drawPin(color, icon, ratio));
+      if (icon && map.hasImage(id)) map.updateImage(id, drawPin(color, icon, ratio, bare));
     });
   });
 }
@@ -103,9 +142,10 @@ function calebasseIcon() {
 }
 
 function pinElement(color, icon) {
+  var bare = isRasterIcon(icon);
   var element = document.createElement('div');
-  element.className = 'pin';
-  element.style.borderColor = safeColor(color);
+  element.className = bare ? 'pin pin--bare' : 'pin';
+  if (!bare) element.style.borderColor = safeColor(color);
   if (icon) {
     var image = document.createElement('img');
     image.src = icon;
@@ -178,11 +218,19 @@ var MAP_CONFIG = (function () {
   }
 })();
 
+var STYLE_LIGHT = MAP_CONFIG.styleUrl || 'https://tiles.openfreemap.org/styles/liberty';
+var STYLE_DARK = MAP_CONFIG.darkStyleUrl || 'https://tiles.openfreemap.org/styles/dark';
+
 var BASEMAPS = [
   { id: 'plan', label: 'Plan', available: true },
+  { id: 'nuit', label: 'Nuit', available: true },
   { id: 'relief', label: 'Relief', available: Boolean(MAP_CONFIG.terrainTiles) },
   { id: 'satellite', label: 'Satellite', available: Boolean(MAP_CONFIG.satelliteTiles) }
 ].filter(function (basemap) { return basemap.available; });
+
+function styleForBasemap(id) {
+  return id === 'nuit' ? STYLE_DARK : STYLE_LIGHT;
+}
 
 function storedBasemap() {
   var id = null;
@@ -257,7 +305,8 @@ function addBasemapLayers(map) {
   }
 }
 
-function createMapView(map, pitch3d) {
+function createMapView(map, pitch3d, hooks) {
+  hooks = hooks || {};
   var state = { basemap: storedBasemap(), threeD: map.getPitch() > PITCH_THRESHOLD };
   var buildingLayers = [];
   var ready = false;
@@ -274,7 +323,8 @@ function createMapView(map, pitch3d) {
     setVisible(HILLSHADE_LAYER, state.basemap === 'relief');
     // En satellite, les toits sont déjà sur les images : pas de bâtiments en volume.
     buildingLayers.forEach(function (layerId) { setVisible(layerId, state.threeD && !satellite); });
-    var wantTerrain = state.threeD && state.basemap !== 'plan' && Boolean(map.getSource(TERRAIN_SOURCE));
+    var wantTerrain = state.threeD && state.basemap !== 'plan' && state.basemap !== 'nuit'
+      && Boolean(map.getSource(TERRAIN_SOURCE));
     if (wantTerrain && !map.getTerrain()) {
       map.setTerrain({ source: TERRAIN_SOURCE, exaggeration: TERRAIN_EXAGGERATION });
     } else if (!wantTerrain && map.getTerrain()) {
@@ -284,6 +334,16 @@ function createMapView(map, pitch3d) {
 
   function notify() {
     listeners.forEach(function (render) { render(state); });
+  }
+
+  function afterStyleLoad() {
+    hideBasemapPois(map);
+    if (hooks.onStyleReady) hooks.onStyleReady();
+    buildingLayers = ensureBuildings3d(map);
+    addBasemapLayers(map);
+    ready = true;
+    apply();
+    notify();
   }
 
   // « pitch » est émis pendant l'inclinaison : la vue suit sans attendre la fin du mouvement.
@@ -296,7 +356,7 @@ function createMapView(map, pitch3d) {
   });
 
   return {
-    // À appeler au chargement du style, avec les couches de bâtiments en volume.
+    // À appeler au premier chargement du style.
     ready: function (layerIds) {
       addBasemapLayers(map);
       buildingLayers = layerIds;
@@ -314,8 +374,18 @@ function createMapView(map, pitch3d) {
     },
     setBasemap: function (id) {
       if (id === state.basemap) return;
+      var prevStyle = styleForBasemap(state.basemap);
+      var nextStyle = styleForBasemap(id);
       state.basemap = id;
       storeBasemap(id);
+      if (prevStyle !== nextStyle) {
+        ready = false;
+        if (map.getTerrain()) map.setTerrain(null);
+        map.setStyle(nextStyle);
+        map.once('style.load', afterStyleLoad);
+        notify();
+        return;
+      }
       apply();
       notify();
     },
@@ -351,7 +421,7 @@ function viewToggleControl(view) {
   return control(container);
 }
 
-// Choix du fond : Plan, Relief, Satellite (ceux dont les tuiles sont configurées).
+// Choix du fond : Plan, Nuit, Relief, Satellite (ceux dont les tuiles sont configurées).
 function basemapControl(view) {
   var container = document.createElement('div');
   container.className = 'maplibregl-ctrl maplibregl-ctrl-group basemap-switch';
@@ -426,25 +496,13 @@ function popupContent(props) {
 }
 
 function initHomeMap(container) {
-  var map = new maplibregl.Map({
-    container: container,
-    style: container.dataset.style,
-    center: [parseFloat(container.dataset.lng), parseFloat(container.dataset.lat)],
-    zoom: parseFloat(container.dataset.zoom),
-    pitch: PITCH_3D,
-    bearing: -15,
-    maxPitch: 70
-  });
-  var view = createMapView(map, PITCH_3D);
-  addNavigation(map, view);
-  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }));
-
+  var initialBasemap = storedBasemap();
   var allPlaces = { type: 'FeatureCollection', features: [] };
-  registerPinImages(map);
+  var placesLoaded = false;
 
-  map.on('load', function () {
-    view.ready(ensureBuildings3d(map));
-
+  function addPlaceLayers() {
+    if (map.getSource('places')) return;
+    registerPinImages(map);
     map.addSource('places', {
       type: 'geojson',
       data: allPlaces,
@@ -503,7 +561,28 @@ function initHomeMap(container) {
       },
       paint: { 'text-color': '#1a1714', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }
     });
+  }
 
+  var map = new maplibregl.Map({
+    container: container,
+    style: styleForBasemap(initialBasemap),
+    center: [parseFloat(container.dataset.lng), parseFloat(container.dataset.lat)],
+    zoom: parseFloat(container.dataset.zoom),
+    pitch: PITCH_3D,
+    bearing: -15,
+    maxPitch: 70
+  });
+  var view = createMapView(map, PITCH_3D, { onStyleReady: addPlaceLayers });
+  addNavigation(map, view);
+  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }));
+
+  map.on('load', function () {
+    hideBasemapPois(map);
+    addPlaceLayers();
+    view.ready(ensureBuildings3d(map));
+
+    if (placesLoaded) return;
+    placesLoaded = true;
     fetch(container.dataset.source)
       .then(function (response) {
         if (!response.ok) throw new Error(response.status);
@@ -511,7 +590,8 @@ function initHomeMap(container) {
       })
       .then(function (data) {
         allPlaces = data;
-        map.getSource('places').setData(allPlaces);
+        var source = map.getSource('places');
+        if (source) source.setData(allPlaces);
         if (!data.features.length) showMessage(container, 'Aucun lieu publié pour le moment.');
       })
       .catch(function () {
@@ -579,7 +659,7 @@ function initPlaceMap(container) {
   var center = [parseFloat(container.dataset.lng), parseFloat(container.dataset.lat)];
   var map = new maplibregl.Map({
     container: container,
-    style: container.dataset.style,
+    style: styleForBasemap(storedBasemap()),
     center: center,
     zoom: 16.5,
     pitch: 50,
@@ -587,7 +667,10 @@ function initPlaceMap(container) {
   });
   var view = createMapView(map, 50);
   addNavigation(map, view);
-  map.on('load', function () { view.ready(ensureBuildings3d(map)); });
+  map.on('load', function () {
+    hideBasemapPois(map);
+    view.ready(ensureBuildings3d(map));
+  });
   new maplibregl.Marker({ element: pinElement(container.dataset.color, container.dataset.icon) })
     .setLngLat(center)
     .addTo(map);
