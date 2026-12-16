@@ -6,8 +6,12 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Pour prendre ton plat en photo et le joindre à ton avis.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pour joindre une photo à ton avis.</string>
 	<key>CFBundleDisplayName</key>
-	<string>Graille Map Mobile</string>
+	<string>Graille</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +19,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>graille_map_mobile</string>
+	<string>graille</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

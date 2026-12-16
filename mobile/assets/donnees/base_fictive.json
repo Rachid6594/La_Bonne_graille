@@ -1,0 +1,521 @@
+{
+  "comptes": [
+    {
+      "id": "moi",
+      "nom": "Moi"
+    },
+    {
+      "id": "serge",
+      "nom": "Serge"
+    },
+    {
+      "id": "awa",
+      "nom": "Awa"
+    },
+    {
+      "id": "karim",
+      "nom": "Karim"
+    },
+    {
+      "id": "fati",
+      "nom": "Fati"
+    },
+    {
+      "id": "boris",
+      "nom": "Boris"
+    }
+  ],
+  "coins": [
+    {
+      "id": "ex-rose",
+      "univers": "porc",
+      "nom": "Chez Tantie Rose",
+      "quartier": "Dassasgho",
+      "lat": 12.377,
+      "lng": -1.473,
+      "affluence": "plein",
+      "ilYaMinutes": 20
+    },
+    {
+      "id": "ex-groin",
+      "univers": "porc",
+      "nom": "Le Groin d’Or",
+      "quartier": "Gounghin",
+      "lat": 12.358,
+      "lng": -1.552,
+      "affluence": "chaud",
+      "ilYaMinutes": 10
+    },
+    {
+      "id": "ex-pascal",
+      "univers": "porc",
+      "nom": "Chez Pascal",
+      "quartier": "Zogona",
+      "lat": 12.388,
+      "lng": -1.506,
+      "affluence": "calme",
+      "ilYaMinutes": 35
+    },
+    {
+      "id": "ex-four",
+      "univers": "porc",
+      "nom": "Le Petit Four",
+      "quartier": "Patte d’Oie",
+      "lat": 12.333,
+      "lng": -1.512
+    },
+    {
+      "id": "ex-braise",
+      "univers": "porc",
+      "nom": "La Braise du Coin",
+      "quartier": "Pissy",
+      "lat": 12.344,
+      "lng": -1.58,
+      "affluence": "chaud",
+      "ilYaMinutes": 50
+    },
+    {
+      "id": "ex-tonton",
+      "univers": "porc",
+      "nom": "Tonton Grillades",
+      "quartier": "Tampouy",
+      "lat": 12.408,
+      "lng": -1.56
+    },
+    {
+      "id": "ex-cochon",
+      "univers": "porc",
+      "nom": "Au Cochon Content",
+      "quartier": "Somgandé",
+      "lat": 12.41,
+      "lng": -1.49,
+      "affluence": "calme",
+      "ilYaMinutes": 15
+    },
+    {
+      "id": "ex-maquis",
+      "univers": "porc",
+      "nom": "Maquis Chez Boris",
+      "quartier": "Karpala",
+      "lat": 12.323,
+      "lng": -1.47,
+      "affluence": "plein",
+      "ilYaMinutes": 5
+    },
+    {
+      "id": "ex-lardon",
+      "univers": "porc",
+      "nom": "Le Lardon Malin",
+      "quartier": "Cissin",
+      "lat": 12.332,
+      "lng": -1.548
+    },
+    {
+      "id": "ex-chic",
+      "univers": "porc",
+      "nom": "Porc & Chic",
+      "quartier": "Ouaga 2000",
+      "lat": 12.303,
+      "lng": -1.5,
+      "affluence": "calme",
+      "ilYaMinutes": 60
+    },
+    {
+      "id": "ex-gare",
+      "univers": "porc",
+      "nom": "Le Four de la Gare",
+      "quartier": "Kossodo",
+      "lat": 12.428,
+      "lng": -1.465
+    },
+    {
+      "id": "ex-neuf",
+      "univers": "porc",
+      "nom": "Chez la Voisine",
+      "quartier": "Wemtenga",
+      "lat": 12.364,
+      "lng": -1.49
+    }
+  ],
+  "avis": [
+    {
+      "coin": "ex-rose",
+      "auteur": "serge",
+      "note": 5,
+      "ilYaHeures": 3,
+      "texte": "Viande tendre et pas radins sur les oignons. Le samedi, prévois d’attendre.",
+      "criteres": {
+        "Tendre": 5,
+        "Cuisson": 5,
+        "Piment": 4,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-rose",
+      "auteur": "awa",
+      "note": 4,
+      "ilYaHeures": 28,
+      "texte": "La peau, elle CRAQUE.",
+      "criteres": {
+        "Tendre": 5,
+        "Cuisson": 4,
+        "Piment": 4,
+        "Prix": 5
+      }
+    },
+    {
+      "coin": "ex-rose",
+      "auteur": "boris",
+      "note": 5,
+      "ilYaHeures": 120,
+      "texte": "Je viens de Karpala exprès.",
+      "criteres": {
+        "Tendre": 5,
+        "Cuisson": 5,
+        "Piment": 5,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-groin",
+      "auteur": "karim",
+      "note": 5,
+      "ilYaHeures": 9,
+      "texte": "Arrive avant 20 h, après il ne reste que les os.",
+      "criteres": {
+        "Tendre": 5,
+        "Cuisson": 5,
+        "Piment": 5,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-groin",
+      "auteur": "fati",
+      "note": 5,
+      "ilYaHeures": 55,
+      "texte": "Le piment réveille.",
+      "criteres": {
+        "Tendre": 5,
+        "Cuisson": 5,
+        "Piment": 5,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-groin",
+      "auteur": "serge",
+      "note": 4,
+      "ilYaHeures": 200,
+      "texte": "Très bon, mais c’est serré pour s’asseoir.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 5,
+        "Piment": 4,
+        "Prix": 3
+      }
+    },
+    {
+      "coin": "ex-pascal",
+      "auteur": "awa",
+      "note": 4,
+      "ilYaHeures": 50,
+      "texte": "Grande cour, parfait pour toute la bande.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 4,
+        "Piment": 3,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-pascal",
+      "auteur": "moi",
+      "note": 4,
+      "ilYaHeures": 170,
+      "texte": "Cuisson au top, sauce un peu timide.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 5,
+        "Piment": 2,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-four",
+      "auteur": "fati",
+      "note": 3,
+      "ilYaHeures": 75,
+      "texte": "Petites portions, petits prix.",
+      "criteres": {
+        "Tendre": 3,
+        "Cuisson": 4,
+        "Piment": 3,
+        "Prix": 5
+      }
+    },
+    {
+      "coin": "ex-four",
+      "auteur": "karim",
+      "note": 2,
+      "ilYaHeures": 260,
+      "texte": "Servi froid, dommage.",
+      "criteres": {
+        "Tendre": 2,
+        "Cuisson": 2,
+        "Piment": 3,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-braise",
+      "auteur": "boris",
+      "note": 4,
+      "ilYaHeures": 14,
+      "texte": "Demande la côte.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 4,
+        "Piment": 4,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-braise",
+      "auteur": "moi",
+      "note": 5,
+      "ilYaHeures": 96,
+      "texte": "Mon coin du vendredi.",
+      "criteres": {
+        "Tendre": 5,
+        "Cuisson": 5,
+        "Piment": 4,
+        "Prix": 5
+      }
+    },
+    {
+      "coin": "ex-tonton",
+      "auteur": "serge",
+      "note": 3,
+      "ilYaHeures": 130,
+      "texte": "Correct sans plus. Le service est rapide.",
+      "criteres": {
+        "Tendre": 3,
+        "Cuisson": 3,
+        "Piment": 3,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-cochon",
+      "auteur": "awa",
+      "note": 5,
+      "ilYaHeures": 20,
+      "texte": "Fondant, rien à dire.",
+      "criteres": {
+        "Tendre": 5,
+        "Cuisson": 5,
+        "Piment": 3,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-cochon",
+      "auteur": "karim",
+      "note": 4,
+      "ilYaHeures": 310,
+      "texte": "Calme en semaine, on peut causer.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 4,
+        "Piment": 3,
+        "Prix": 4
+      }
+    },
+    {
+      "coin": "ex-maquis",
+      "auteur": "fati",
+      "note": 4,
+      "ilYaHeures": 6,
+      "texte": "Musique à fond et porc au four, la totale.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 4,
+        "Piment": 5,
+        "Prix": 3
+      }
+    },
+    {
+      "coin": "ex-maquis",
+      "auteur": "awa",
+      "note": 3,
+      "ilYaHeures": 150,
+      "texte": "Bon mais trop d’attente.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 3,
+        "Piment": 4,
+        "Prix": 3
+      }
+    },
+    {
+      "coin": "ex-lardon",
+      "auteur": "karim",
+      "note": 1,
+      "ilYaHeures": 40,
+      "texte": "Trop sec, trop cher.",
+      "criteres": {
+        "Tendre": 1,
+        "Cuisson": 1,
+        "Piment": 2,
+        "Prix": 1
+      }
+    },
+    {
+      "coin": "ex-chic",
+      "auteur": "serge",
+      "note": 4,
+      "ilYaHeures": 66,
+      "texte": "Joli cadre, l’addition aussi.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 5,
+        "Piment": 3,
+        "Prix": 2
+      }
+    },
+    {
+      "coin": "ex-gare",
+      "auteur": "boris",
+      "note": 4,
+      "ilYaHeures": 80,
+      "texte": "Le meilleur rapport qualité prix du nord.",
+      "criteres": {
+        "Tendre": 4,
+        "Cuisson": 4,
+        "Piment": 4,
+        "Prix": 5
+      }
+    }
+  ],
+  "gardes": {
+    "moi": [
+      "ex-rose"
+    ]
+  },
+  "reactions": {
+    "ex-avis-0": [
+      "awa",
+      "karim",
+      "boris",
+      "moi"
+    ],
+    "ex-avis-1": [
+      "serge",
+      "karim",
+      "fati",
+      "moi"
+    ],
+    "ex-avis-2": [
+      "serge",
+      "awa",
+      "fati"
+    ],
+    "ex-avis-3": [
+      "awa",
+      "boris",
+      "moi"
+    ],
+    "ex-avis-4": [
+      "serge",
+      "karim",
+      "moi"
+    ],
+    "ex-avis-5": [
+      "awa",
+      "fati",
+      "boris"
+    ],
+    "ex-avis-6": [
+      "karim",
+      "boris",
+      "moi"
+    ],
+    "ex-avis-7": [
+      "serge",
+      "karim",
+      "fati"
+    ],
+    "ex-avis-8": [
+      "serge",
+      "awa",
+      "boris"
+    ],
+    "ex-avis-9": [
+      "awa",
+      "boris",
+      "moi"
+    ],
+    "ex-avis-10": [
+      "serge",
+      "karim",
+      "fati",
+      "moi"
+    ],
+    "ex-avis-11": [
+      "serge",
+      "awa",
+      "fati",
+      "boris"
+    ],
+    "ex-avis-12": [
+      "awa",
+      "karim",
+      "boris",
+      "moi"
+    ],
+    "ex-avis-13": [
+      "serge",
+      "karim",
+      "fati",
+      "moi"
+    ],
+    "ex-avis-14": [
+      "serge",
+      "awa",
+      "fati",
+      "boris"
+    ],
+    "ex-avis-15": [
+      "awa",
+      "karim",
+      "boris",
+      "moi"
+    ],
+    "ex-avis-16": [
+      "serge",
+      "karim",
+      "fati",
+      "moi"
+    ],
+    "ex-avis-17": [
+      "serge",
+      "awa",
+      "fati",
+      "boris"
+    ],
+    "ex-avis-18": [
+      "awa",
+      "karim",
+      "boris",
+      "moi"
+    ],
+    "ex-avis-19": [
+      "serge",
+      "karim",
+      "fati",
+      "moi"
+    ]
+  }
+}

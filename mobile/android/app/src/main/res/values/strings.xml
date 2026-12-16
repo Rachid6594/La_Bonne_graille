@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="raccourci_surprise">On mange où ?</string>
+    <string name="raccourci_avis">Donner un avis</string>
+    <string name="widget_description">Un bon coin à portée de doigt</string>
+    <string name="widget_autre">Un autre</string>
+</resources>

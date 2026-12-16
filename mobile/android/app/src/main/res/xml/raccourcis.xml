@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="surprise"
+        android:enabled="true"
+        android:icon="@drawable/ic_de"
+        android:shortcutShortLabel="@string/raccourci_surprise">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.graille.graille"
+            android:targetClass="app.graille.graille.MainActivity">
+            <extra android:name="ouvrir" android:value="surprise"/>
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="avis"
+        android:enabled="true"
+        android:icon="@drawable/ic_photo"
+        android:shortcutShortLabel="@string/raccourci_avis">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.graille.graille"
+            android:targetClass="app.graille.graille.MainActivity">
+            <extra android:name="ouvrir" android:value="avis"/>
+        </intent>
+    </shortcut>
+</shortcuts>
