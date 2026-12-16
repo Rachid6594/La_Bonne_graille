@@ -1,11 +1,11 @@
 {
-    "name": "graille_map_mobile",
-    "short_name": "graille_map_mobile",
+    "name": "Graille",
+    "short_name": "Graille",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Les coins de porc, notés par tes potes.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
