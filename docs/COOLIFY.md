@@ -37,6 +37,13 @@ Les mots de passe de la base, la clé de Django et la clé des messages (`SERVIC
 Ne jamais changer `SERVICE_PASSWORD_64_MESSAGES` : les messages déjà envoyés deviendraient illisibles. En garder
 une copie dans un gestionnaire de mots de passe.
 
+5. « Advanced », « Build arguments » : **Managed manually in Dockerfile**. Sinon Coolify passe toutes les
+   variables, secrets compris, à la construction des images, et elles restent lisibles dans leur historique.
+
+Si un déploiement échoue sur « Failed to connect », « connection refused » ou un téléchargement interrompu
+(GitHub, Docker Hub, Debian, PyPI, npm), c'est la connexion du serveur et pas le code : relancer « Deploy ».
+Les téléchargements des Dockerfiles se relancent déjà tout seuls pendant plusieurs minutes.
+
 ## Changer de domaine
 
 Modifier le domaine de `graille-web`, puis `DJANGO_ALLOWED_HOSTS` et `DJANGO_CSRF_TRUSTED_ORIGINS`, et redéployer.
