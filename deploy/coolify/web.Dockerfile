@@ -2,7 +2,7 @@
 FROM node:22-alpine AS backoffice
 WORKDIR /app
 COPY backoffice/package.json backoffice/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund --fetch-retries 8
 COPY backoffice/ ./
 RUN npm run build
 

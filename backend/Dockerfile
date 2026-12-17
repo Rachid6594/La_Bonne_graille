@@ -4,7 +4,9 @@ FROM python:3.13-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
-RUN apt-get update \
+# Relances : le réseau du serveur peut être instable.
+RUN echo 'Acquire::Retries "8";' > /etc/apt/apt.conf.d/80-relances \
+    && apt-get update \
     && apt-get install -y --no-install-recommends libgdal36 libgeos-c1t64 proj-data \
     && rm -rf /var/lib/apt/lists/*
 
@@ -14,7 +16,7 @@ RUN useradd --uid 1000 --create-home graillemap \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+RUN pip install --retries 10 --timeout 60 -r requirements.txt
 
 COPY . .
 # Fichiers statiques servis par WhiteNoise. Ces valeurs ne servent qu'à cette commande (aucune connexion à

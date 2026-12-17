@@ -1,6 +1,7 @@
 # Sauvegarde quotidienne. Même image que la base : pg_dump doit avoir la version du serveur.
 FROM postgis/postgis:18-3.7
-RUN apt-get update \
+RUN echo 'Acquire::Retries "8";' > /etc/apt/apt.conf.d/80-relances \
+    && apt-get update \
     && apt-get install -y --no-install-recommends age ca-certificates rclone \
     && rm -rf /var/lib/apt/lists/*
 COPY deploy/backup.sh deploy/coolify/backup-loop.sh /usr/local/lib/graillemap/
