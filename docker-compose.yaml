@@ -101,6 +101,8 @@ services:
     build:
       context: .
       dockerfile: deploy/coolify/backup.Dockerfile
+      args:
+        OFFSITE_TOOLS: ${OFFSITE_TOOLS:-false}
     restart: unless-stopped
     depends_on:
       graille-api:

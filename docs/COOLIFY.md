@@ -50,7 +50,7 @@ flutter build apk --release --dart-define=API_BASE=https://nouveau-domaine
 
 Le conteneur `graille-backup` garde 7 jours de sauvegardes (`BACKUP_KEEP_DAYS`) sur le même serveur. Si le serveur
 est perdu, elles le sont aussi : pour une vraie sécurité, régler `BACKUP_AGE_RECIPIENT` (chiffrement) et
-`BACKUP_RCLONE_REMOTE` (copie ailleurs). La destination rclone se décrit avec des variables
+`BACKUP_RCLONE_REMOTE` (copie ailleurs), et `OFFSITE_TOOLS` à `true` pour installer ces deux outils. La destination rclone se décrit avec des variables
 `RCLONE_CONFIG_...` ([doc rclone](https://rclone.org/docs/#environment-variables)), à ajouter dans Coolify et dans le
 service `graille-backup`. Détails sur la clé de chiffrement : [DEPLOIEMENT.md](DEPLOIEMENT.md), étape 7.
 

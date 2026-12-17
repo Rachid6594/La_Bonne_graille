@@ -2,7 +2,11 @@
 FROM node:22-alpine AS backoffice
 WORKDIR /app
 COPY backoffice/package.json backoffice/package-lock.json ./
-RUN npm ci --no-audit --no-fund --fetch-retries 8
+# Le réseau du serveur peut couper quelques minutes : le téléchargement est retenté.
+RUN for essai in 1 2 3 4 5 6; do \
+        npm ci --no-audit --no-fund --fetch-retries 8 && exit 0; \
+        echo "Réseau indisponible, nouvel essai dans 20 s"; sleep 20; \
+    done; exit 1
 COPY backoffice/ ./
 RUN npm run build
 

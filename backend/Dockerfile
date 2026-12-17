@@ -4,10 +4,12 @@ FROM python:3.13-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# Relances : le réseau du serveur peut être instable.
-RUN echo 'Acquire::Retries "8";' > /etc/apt/apt.conf.d/80-relances \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends libgdal36 libgeos-c1t64 proj-data \
+# Le réseau du serveur peut couper quelques minutes : chaque téléchargement est retenté.
+RUN for essai in 1 2 3 4 5 6 7 8 9 10; do \
+        apt-get update && apt-get install -y --no-install-recommends libgdal36 libgeos-c1t64 proj-data && break; \
+        echo "Réseau indisponible, nouvel essai dans 20 s"; sleep 20; \
+    done \
+    && dpkg -s libgdal36 >/dev/null \
     && rm -rf /var/lib/apt/lists/*
 
 # Le volume des photos reprend le propriétaire de ce dossier à sa création.
@@ -16,7 +18,10 @@ RUN useradd --uid 1000 --create-home graillemap \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --retries 10 --timeout 60 -r requirements.txt
+RUN for essai in 1 2 3 4 5 6; do \
+        pip install --retries 10 --timeout 60 -r requirements.txt && exit 0; \
+        echo "Réseau indisponible, nouvel essai dans 20 s"; sleep 20; \
+    done; exit 1
 
 COPY . .
 # Fichiers statiques servis par WhiteNoise. Ces valeurs ne servent qu'à cette commande (aucune connexion à
