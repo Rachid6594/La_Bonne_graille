@@ -57,7 +57,7 @@ class MapSettings(models.Model):
         upload_to=user_location_icon_upload_to,
         blank=True,
         validators=[FileExtensionValidator(['svg', 'png'])],
-        help_text='Pastille « moi » sur la carte (SVG ou PNG). Sinon l’icône par défaut.',
+        help_text="Pastille « moi » sur la carte (SVG ou PNG). Sinon l'icône par défaut.",
     )
 
     class Meta:
@@ -126,7 +126,7 @@ class Category(UUIDModel):
         'unité de note',
         max_length=40,
         default='étoile',
-        help_text='Singulier affiché dans l’appli : groin, thon, mousse, étoile…',
+        help_text="Singulier affiché dans l'appli : groin, thon, mousse, étoile…",
     )
     rating_criteria = models.JSONField(
         'critères de note',

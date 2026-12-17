@@ -27,3 +27,18 @@ def admin_url_not_default(app_configs, **kwargs):
             id='graillemap.W002',
         )]
     return []
+
+
+@register(Tags.security, deploy=True)
+def messages_key_configured(app_configs, **kwargs):
+    """Sans clé à eux, les messages entre potes deviennent illisibles le jour où DJANGO_SECRET_KEY change."""
+    if not settings.MESSAGES_ENCRYPTION_KEY:
+        return [Warning(
+            'Les messages entre potes sont chiffrés avec DJANGO_SECRET_KEY : la changer les rendrait illisibles.',
+            hint=(
+                'Renseigner MESSAGES_ENCRYPTION_KEY avec le résultat de '
+                'python -c "import secrets; print(secrets.token_urlsafe(50))", puis ne plus la changer.'
+            ),
+            id='graillemap.W003',
+        )]
+    return []

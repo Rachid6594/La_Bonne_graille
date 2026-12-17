@@ -1,4 +1,7 @@
+from unittest import mock
+
 from django.urls import reverse
+from rest_framework.throttling import ScopedRateThrottle
 
 from apps.accounts.models import DirectMessage, Friendship
 from apps.core.models import Place
@@ -53,3 +56,31 @@ class MessagesApiTests(ApiTestCase):
     def test_rejects_empty_message(self):
         url = reverse('accounts:friend-messages', args=[self.issa.pk])
         self.assertEqual(self.client.post(url, {'text': '  '}).status_code, 400)
+
+    def test_conversations_keep_the_latest_message_and_count_unread(self):
+        for text in ('Un', 'Deux', 'Trois'):
+            DirectMessage.objects.create(sender=self.issa, recipient=self.awa, text=text)
+        DirectMessage.objects.create(sender=self.awa, recipient=self.issa, text='Quatre')
+
+        with self.assertNumQueries(3):
+            row = self.client.get(reverse('accounts:conversation-list')).data[0]
+
+        self.assertEqual(row['last_message']['text'], 'Quatre')
+        self.assertEqual(row['unread_count'], 3)
+
+    def test_opening_a_thread_marks_messages_as_read(self):
+        DirectMessage.objects.create(sender=self.issa, recipient=self.awa, text='Yo')
+
+        self.client.get(reverse('accounts:friend-messages', args=[self.issa.pk]))
+
+        self.assertIsNotNone(DirectMessage.objects.get().read_at)
+
+    def test_reading_a_thread_does_not_use_the_sending_quota(self):
+        url = reverse('accounts:friend-messages', args=[self.issa.pk])
+        rates = {**ScopedRateThrottle.THROTTLE_RATES, 'messages': '2/hour'}
+        with mock.patch.object(ScopedRateThrottle, 'THROTTLE_RATES', rates):
+            for _ in range(5):
+                self.assertEqual(self.client.get(url).status_code, 200)
+            statuses = [self.client.post(url, {'text': 'Yo'}).status_code for _ in range(3)]
+
+        self.assertEqual(statuses, [201, 201, 429])

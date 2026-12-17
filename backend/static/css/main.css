@@ -1,4 +1,4 @@
-/* Même langage que l’app mobile (Couleurs + Outfit / Bagel Fat One). */
+/* Même langage que l'app mobile (Couleurs + Outfit / Bagel Fat One). */
 :root {
   --bleu: #2436f5;
   --bleu-fonce: #1a28c9;
@@ -69,7 +69,7 @@ a {
   color: var(--muted);
 }
 
-/* Barre collée — rose clair comme le bandeau profil mobile */
+/* Barre collée : rose clair comme le bandeau profil mobile */
 
 .site-header {
   position: sticky;

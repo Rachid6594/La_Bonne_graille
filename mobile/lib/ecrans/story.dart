@@ -264,7 +264,7 @@ class BoutonFaim extends StatelessWidget {
     final oui = depot.aReagi(avis.id);
     final n = depot.nbReactions(avis.id);
     return Semantics(
-      label: 'J’ai faim, $n',
+      label: "J'ai faim, $n",
       selected: oui,
       button: true,
       excludeSemantics: true,

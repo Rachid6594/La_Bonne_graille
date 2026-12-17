@@ -17,6 +17,19 @@ void main() {
     expect(d.coinsDe('porc'), isNotEmpty);
   });
 
+  test("l'appli publiée n'affiche aucun coin ni avis inventé", () async {
+    final vide = await Depot.ouvrir(exemples: false);
+    expect(vide.nbCoinsHorsLigne, 0);
+    expect(vide.derniersAvis, isEmpty);
+    expect(vide.moi.nom, 'Moi');
+
+    SharedPreferences.setMockInitialValues({});
+    await Depot.ouvrir(exemples: true);
+    final apresMiseAJour = await Depot.ouvrir(exemples: false);
+    expect(apresMiseAJour.aDesExemples, isFalse);
+    expect(apresMiseAJour.nbCoinsHorsLigne, 0);
+  });
+
   test('sans coins enregistrés, on recharge la base hors ligne', () async {
     SharedPreferences.setMockInitialValues({
       'graille_v2': '{"comptes":[{"id":"moi","nom":"Moi"}],"coins":[],"avis":[],"moi":"moi"}',
@@ -145,7 +158,7 @@ void main() {
     }
   });
 
-  test('l’affluence expire après deux heures', () {
+  test("l'affluence expire après deux heures", () {
     final t = DateTime(2026, 1, 1, 20);
     final c = const Coin(
       id: 'a',
@@ -158,7 +171,7 @@ void main() {
     expect(c.affluenceA(t.add(const Duration(hours: 3))), isNull);
   });
 
-  testWidgets('on parcourt l’app et on publie un avis', (tester) async {
+  testWidgets("on parcourt l'app et on publie un avis", (tester) async {
     GoogleFonts.config.allowRuntimeFetching = false;
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -194,7 +207,7 @@ void main() {
     expect(d.mesAvis, hasLength(avant + 1));
     expect(d.mesAvis.last.note, 5);
 
-    expect(find.text('C’est publié !'), findsOneWidget);
+    expect(find.text("C'est publié !"), findsOneWidget);
     expect(find.text('Dassasgho'), findsOneWidget);
     await tester.tap(find.text('Continuer'));
     await tester.pumpAndSettle();

@@ -12,7 +12,7 @@ class LieuDetecte {
 
 /// Inverse géocodage OSM (Nominatim) → quartier + ville.
 ///
-/// Sur Ouaga, beaucoup de zones n’ont pas de `suburb` / `neighbourhood` :
+/// Sur Ouaga, beaucoup de zones n'ont pas de `suburb` / `neighbourhood` :
 /// on élargit les clés OSM, puis on retente à un zoom plus large.
 Future<LieuDetecte> detecterLieu(LatLng position) async {
   var lieu = await _reverse(position, zoom: 16);

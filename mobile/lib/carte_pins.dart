@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 
 import 'api/config.dart';
 
-/// Identifiant MapLibre sûr (pas de `#`, `:`, `/` — sinon pastille rose de secours).
+/// Identifiant MapLibre sûr (pas de `#`, `:`, `/`, sinon pastille rose de secours).
 String idImagePin({
   required Color couleur,
   required String iconUrl,
@@ -18,7 +18,7 @@ String idImagePin({
   return 'gm_pin_${raw.hashCode.toUnsigned(32).toRadixString(16)}';
 }
 
-/// Remplace localhost par l’hôte API (le téléphone ne joint pas 127.0.0.1).
+/// Remplace localhost par l'hôte API (le téléphone ne joint pas 127.0.0.1).
 String normaliserUrlMedia(String url) {
   if (url.isEmpty) return url;
   final u = Uri.tryParse(url);

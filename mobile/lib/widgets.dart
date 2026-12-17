@@ -13,7 +13,7 @@ String formatNote(double? n) =>
 
 String ilYA(DateTime date) {
   final d = DateTime.now().difference(date);
-  if (d.inMinutes < 1) return 'à l’instant';
+  if (d.inMinutes < 1) return "à l'instant";
   if (d.inHours < 1) return 'il y a ${d.inMinutes} min';
   if (d.inDays < 1) return 'il y a ${d.inHours} h';
   if (d.inDays == 1) return 'hier';
@@ -26,7 +26,7 @@ void dire(BuildContext context, String message) => ScaffoldMessenger.of(context)
     SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
   );
 
-/// Ouvre la carte et trace l’itinéraire jusqu’au coin (dans l’app).
+/// Ouvre la carte et trace l'itinéraire jusqu'au coin (dans l'app).
 Future<void> yAller(BuildContext context, Coin c) async {
   Graille.lire(context).allerSurCarte(c.id);
   Navigator.of(context).popUntil((route) => route.isFirst);

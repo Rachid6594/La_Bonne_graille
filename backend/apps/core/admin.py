@@ -53,7 +53,7 @@ class CategoryAdmin(admin.ModelAdmin):
             'Notation appli',
             {
                 'fields': ('rating_unit', 'rating_criteria', 'rating_verdicts'),
-                'description': 'Unité (groin, thon…), critères détaillés et 5 verdicts affichés dans l’appli.',
+                'description': "Unité (groin, thon…), critères détaillés et 5 verdicts affichés dans l'appli.",
             },
         ),
     )

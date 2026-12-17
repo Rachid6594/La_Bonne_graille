@@ -45,8 +45,8 @@ if not SECRET_KEY:
         )
     SECRET_KEY = 'dev-only-insecure-key-never-use-in-production'
 
-# Clé dédiée aux messages (Fernet dérivé). Si vide → dérivée de SECRET_KEY.
-# En prod : fixe MESSAGES_ENCRYPTION_KEY et ne la change pas sans re-chiffrer.
+# Clé des messages entre potes. Vide : elle est dérivée de SECRET_KEY (contrôle graillemap.W003 en production).
+# Ne jamais la changer ensuite : les messages déjà envoyés deviendraient illisibles.
 MESSAGES_ENCRYPTION_KEY = env('MESSAGES_ENCRYPTION_KEY')
 
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1' if DEBUG else '')
@@ -76,6 +76,7 @@ INSTALLED_APPS = [
 AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
+    'apps.core.middleware.HealthCheckMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'apps.core.middleware.AdminContentSecurityPolicyMiddleware',
@@ -340,7 +341,7 @@ MAP_ORIGINS = sorted({
 CSP_POLICY = {
     'default-src': [CSP.SELF],
     'script-src': [CSP.SELF, CSP.NONCE, MAPLIBRE_CDN],
-    # Google Fonts (Outfit + Bagel Fat One, alignés sur l’app mobile).
+    # Google Fonts (Outfit + Bagel Fat One, alignés sur l'app mobile).
     'style-src': [CSP.SELF, MAPLIBRE_CDN, 'https://fonts.googleapis.com'],
     # Attributs style : couleur des catégories dans les templates, position des éléments de MapLibre.
     'style-src-attr': [CSP.UNSAFE_INLINE],

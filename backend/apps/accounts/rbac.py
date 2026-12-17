@@ -1,4 +1,4 @@
-"""RBAC : catalogue + rôles en base, avec cache mémoire.
+"""RBAC : catalogue + rôles en base, avec un cache mémoire de quelques secondes.
 
 Le seed initial (et `sync_rbac`) crée les permissions CRUD et les rôles système.
 Ensuite on attribue / retire via le backoffice ; les vues lisent toujours la base.
@@ -6,6 +6,7 @@ Ensuite on attribue / retire via le backoffice ; les vues lisent toujours la bas
 
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Iterable
 
 from django.db.models.signals import m2m_changed, post_delete, post_save
@@ -66,7 +67,11 @@ ROLE_LABELS = {
 }
 
 # Cache : code rôle → frozenset[(resource, action)]
+# Les signaux ne vident que le cache du processus qui modifie un rôle. La durée limite fait passer un droit
+# retiré chez les autres workers gunicorn sans les redémarrer.
+MATRIX_CACHE_SECONDS = 15
 _matrix_cache: dict[str, frozenset[Perm]] | None = None
+_matrix_loaded_at = 0.0
 
 
 def clear_rbac_cache(**_kwargs) -> None:
@@ -86,8 +91,9 @@ def _load_matrix() -> dict[str, frozenset[Perm]]:
 
 
 def _matrix() -> dict[str, frozenset[Perm]]:
-    global _matrix_cache
-    if _matrix_cache is None:
+    global _matrix_cache, _matrix_loaded_at
+    if _matrix_cache is None or time.monotonic() - _matrix_loaded_at > MATRIX_CACHE_SECONDS:
+        _matrix_loaded_at = time.monotonic()
         try:
             _matrix_cache = _load_matrix()
         except Exception:
@@ -147,7 +153,7 @@ def sync_rbac_catalog(*, reset_assignments: bool = False) -> dict[str, int]:
     from apps.accounts.models import Permission, Role
 
     clear_rbac_cache()
-    perm_count = 0
+    new_codes: set[str] = set()
     for resource, resource_label in RESOURCES:
         for action, action_label in ACTIONS:
             code = f'{resource}.{action}'
@@ -160,7 +166,7 @@ def sync_rbac_catalog(*, reset_assignments: bool = False) -> dict[str, int]:
                 },
             )
             if created:
-                perm_count += 1
+                new_codes.add(code)
 
     all_perms = {p.code: p for p in Permission.objects.all()}
     role_count = 0
@@ -180,14 +186,14 @@ def sync_rbac_catalog(*, reset_assignments: bool = False) -> dict[str, int]:
         if created or reset_assignments:
             role.permissions.set(default_perms)
         else:
-            # Nouvelles permissions du catalogue (ex. friend.*) sans écraser les retraits manuels hors défaut.
-            if default_perms:
-                role.permissions.add(*default_perms)
+            # Seulement les permissions qui viennent d'entrer au catalogue (ex. friend.*) : un droit retiré
+            # à la main dans le backoffice ne revient pas au déploiement suivant.
+            role.permissions.add(*(perm for perm in default_perms if perm.code in new_codes))
             if code == 'SUPER_ADMIN':
                 role.permissions.add(*all_perms.values())
 
     clear_rbac_cache()
-    return {'permissions_created': perm_count, 'roles_created': role_count}
+    return {'permissions_created': len(new_codes), 'roles_created': role_count}
 
 
 def set_role_permissions(role_code: str, codes: Iterable[str]) -> list[str]:

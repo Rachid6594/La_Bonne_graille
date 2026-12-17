@@ -75,7 +75,7 @@ class Migration(migrations.Migration):
             name='rating_unit',
             field=models.CharField(
                 default='étoile',
-                help_text='Singulier affiché dans l’appli : groin, thon, mousse, étoile…',
+                help_text="Singulier affiché dans l'appli : groin, thon, mousse, étoile…",
                 max_length=40,
                 verbose_name='unité de note',
             ),

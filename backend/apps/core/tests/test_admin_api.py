@@ -226,6 +226,21 @@ class AdminCategoryTests(TempMediaMixin, AdminApiTestCase):
         self.assertEqual(image.status_code, 200, image.data)
         self.assertIn('/media/categories/', image.data['image_url'])
 
+    def test_rating_theme(self):
+        created = self.client.post(reverse('core:admin-category-list'), {
+            'name': 'Garba', 'slug': 'garba', 'icon': 'poisson', 'color': '#2A9D8F', 'rating_unit': 'thon',
+            'rating_criteria': ['Thon', 'Prix'], 'rating_verdicts': ['1', '2', '3', '4', '5'],
+        })
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(created.data['rating_criteria'], ['Thon', 'Prix'])
+
+        refused = self.client.patch(
+            reverse('core:admin-category-detail', args=[created.data['id']]),
+            {'rating_unit': 'x' * 41, 'rating_verdicts': ['Bof']},
+        )
+        self.assertEqual(refused.status_code, 400)
+        self.assertEqual(set(refused.data), {'rating_unit', 'rating_verdicts'})
+
     def test_rejects_invalid_color(self):
         response = self.client.post(reverse('core:admin-category-list'), {
             'name': 'Garba', 'slug': 'garba', 'icon': 'poisson', 'color': 'rouge',

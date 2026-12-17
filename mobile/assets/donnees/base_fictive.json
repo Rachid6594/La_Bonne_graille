@@ -39,7 +39,7 @@
     {
       "id": "ex-groin",
       "univers": "porc",
-      "nom": "Le Groin d’Or",
+      "nom": "Le Groin d'Or",
       "quartier": "Gounghin",
       "lat": 12.358,
       "lng": -1.552,
@@ -60,7 +60,7 @@
       "id": "ex-four",
       "univers": "porc",
       "nom": "Le Petit Four",
-      "quartier": "Patte d’Oie",
+      "quartier": "Patte d'Oie",
       "lat": 12.333,
       "lng": -1.512
     },
@@ -143,7 +143,7 @@
       "auteur": "serge",
       "note": 5,
       "ilYaHeures": 3,
-      "texte": "Viande tendre et pas radins sur les oignons. Le samedi, prévois d’attendre.",
+      "texte": "Viande tendre et pas radins sur les oignons. Le samedi, prévois d'attendre.",
       "criteres": {
         "Tendre": 5,
         "Cuisson": 5,
@@ -208,7 +208,7 @@
       "auteur": "serge",
       "note": 4,
       "ilYaHeures": 200,
-      "texte": "Très bon, mais c’est serré pour s’asseoir.",
+      "texte": "Très bon, mais c'est serré pour s'asseoir.",
       "criteres": {
         "Tendre": 4,
         "Cuisson": 5,
@@ -351,7 +351,7 @@
       "auteur": "awa",
       "note": 3,
       "ilYaHeures": 150,
-      "texte": "Bon mais trop d’attente.",
+      "texte": "Bon mais trop d'attente.",
       "criteres": {
         "Tendre": 4,
         "Cuisson": 3,
@@ -377,7 +377,7 @@
       "auteur": "serge",
       "note": 4,
       "ilYaHeures": 66,
-      "texte": "Joli cadre, l’addition aussi.",
+      "texte": "Joli cadre, l'addition aussi.",
       "criteres": {
         "Tendre": 4,
         "Cuisson": 5,

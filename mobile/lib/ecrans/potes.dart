@@ -181,7 +181,7 @@ class _PotesServeurState extends State<_PotesServeur> {
     final code = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Code d’invitation'),
+        title: const Text("Code d'invitation"),
         content: TextField(
           controller: ctrl,
           decoration: const InputDecoration(

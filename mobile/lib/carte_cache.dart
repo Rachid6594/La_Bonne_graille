@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const styleTuilesUrl = 'https://tiles.openfreemap.org/styles/liberty';
 const styleNuitUrl = 'https://tiles.openfreemap.org/styles/dark';
 
-/// Relief Mapzen (terrarium) — aligné sur `backend/config/settings.py`.
+/// Relief Mapzen (terrarium), aligné sur `backend/config/settings.py`.
 const tuilesReliefUrl =
     'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 
@@ -37,7 +37,7 @@ final _boundsOuaga = LatLngBounds(
 /// Cache ambient élargi + pack offline Ouaga (une fois, en arrière-plan).
 Future<void> preparerCacheCarte() async {
   try {
-    // Défaut MapLibre = 50 Mo — trop petit pour Ouaga.
+    // Défaut MapLibre = 50 Mo, trop petit pour Ouaga.
     await setMaximumAmbientCacheSize(300 * 1024 * 1024);
   } catch (_) {}
   try {
@@ -49,7 +49,7 @@ Future<void> preparerCacheCarte() async {
 Future<void> assurerPackOuaga({void Function(String msg)? log}) async {
   final prefs = await SharedPreferences.getInstance();
   if (prefs.getBool(_clePackOuaga) == true) {
-    // Vérifie qu’une région existe encore (reset DB possible).
+    // Vérifie qu'une région existe encore (reset DB possible).
     try {
       final regions = await getListOfRegions();
       final ok = regions.any(

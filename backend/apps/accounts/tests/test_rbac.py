@@ -1,6 +1,9 @@
+from unittest import mock
+
 from django.test import TestCase
 
-from apps.accounts.models import User
+from apps.accounts import rbac
+from apps.accounts.models import Permission, Role, User
 from apps.accounts.rbac import (
     RESOURCE_CODES,
     ACTION_CODES,
@@ -9,6 +12,7 @@ from apps.accounts.rbac import (
     permission_codes,
     permissions_for_role,
     set_role_permissions,
+    sync_rbac_catalog,
     user_has_perm,
 )
 from apps.core.tests.helpers import make_admin, make_user
@@ -58,3 +62,36 @@ class RbacUserTests(TestCase):
         self.assertTrue(can_access_backoffice(admin))
         self.assertTrue(admin.is_staff)
         self.assertIn('place.read', permission_codes(admin.role))
+
+
+class RbacSyncTests(TestCase):
+    def setUp(self):
+        # La base revient en arrière après chaque test, pas le cache des droits.
+        clear_rbac_cache()
+        self.addCleanup(clear_rbac_cache)
+
+    def test_a_revoked_default_permission_does_not_come_back(self):
+        codes = [code for code in permission_codes(User.Role.USER) if code != 'review.create']
+        set_role_permissions(User.Role.USER, codes)
+
+        sync_rbac_catalog()
+
+        self.assertNotIn('review.create', permission_codes(User.Role.USER))
+
+    def test_a_new_catalog_permission_reaches_existing_roles(self):
+        Permission.objects.filter(code='friend.create').delete()
+
+        sync_rbac_catalog()
+
+        self.assertIn('friend.create', permission_codes(User.Role.USER))
+
+    def test_another_worker_sees_the_change_after_the_cache_delay(self):
+        self.assertIn('review.create', permission_codes(User.Role.USER))
+        # Modification faite par un autre processus : aucun signal reçu ici.
+        Role.permissions.through.objects.filter(
+            role__code=User.Role.USER, permission__code='review.create',
+        )._raw_delete('default')
+
+        self.assertIn('review.create', permission_codes(User.Role.USER))
+        with mock.patch.object(rbac, 'MATRIX_CACHE_SECONDS', -1):
+            self.assertNotIn('review.create', permission_codes(User.Role.USER))

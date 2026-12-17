@@ -16,7 +16,7 @@ import '../modeles.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Ouvre l’écran d’ajout : carte + pin + adresse détectée.
+/// Ouvre l'écran d'ajout : carte + pin + adresse détectée.
 Future<Coin?> ajouterCoin(
   BuildContext context, {
   required Univers univers,
@@ -214,7 +214,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
         ville: v.isNotEmpty ? v : 'Ouagadougou',
       );
       if (!mounted) return;
-      // Cache local immédiat (le sync public ne le verra qu’après validation admin).
+      // Cache local immédiat (le sync public ne le verra qu'après validation admin).
       final c = await Graille.lire(context).ajouterCoin(
         id: serveur.id,
         universId: serveur.universId,
@@ -240,7 +240,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
           title: const Text('Coin proposé'),
           content: Text(
             '« ${c.nom} » est en cours de vérification.\n\n'
-            'Il apparaîtra sur la carte publique dès qu’un admin l’aura validé.',
+            "Il apparaîtra sur la carte publique dès qu'un admin l'aura validé.",
             style: outfit(fontSize: 15, height: 1.35),
           ),
           actions: [
@@ -411,7 +411,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
                               _carteBouge
                                   ? 'Place le pin au bon endroit…'
                                   : _detecte
-                                  ? 'Lecture de l’adresse…'
+                                  ? "Lecture de l'adresse…"
                                   : (_quartier.text.isEmpty
                                         ? _coords
                                         : [
@@ -475,7 +475,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
                                 _quartier.text.isEmpty) ...[
                               const SizedBox(height: 8),
                               Text(
-                                'Quartier inconnu ici — tape-le à la main (ex. Tampouy, Gounghin).',
+                                'On ne connaît pas ce quartier : écris son nom (ex. Tampouy, Gounghin).',
                                 style: outfit(
                                   fontSize: 13,
                                   color: Couleurs.bleu,
@@ -484,7 +484,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
                             ] else if (_quartierSuggere) ...[
                               const SizedBox(height: 8),
                               Text(
-                                'Quartier proposé d’après un coin proche — corrige si besoin.',
+                                "Quartier proposé d'après un coin proche : corrige si besoin.",
                                 style: outfit(
                                   fontSize: 13,
                                   color: Couleurs.bleu,
@@ -555,7 +555,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
                                 labelText: 'Quartier',
                                 hintText: 'Ex. Ouaga 2000, Saaba…',
                                 helperText: _quartierSuggere
-                                    ? 'Suggestion — tu peux modifier'
+                                    ? 'Suggestion, tu peux modifier'
                                     : null,
                                 suffixIcon: _detecte
                                     ? const Padding(

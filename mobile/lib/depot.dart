@@ -1,12 +1,17 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'modeles.dart';
+
+/// Coins et avis inventés pour la démo : jamais dans l'appli publiée.
+/// Pour une démo en release : `--dart-define=DEMO=true`.
+const exemplesActifs = bool.fromEnvironment('DEMO', defaultValue: !kReleaseMode);
 
 /// Données de l'app, gardées sur le téléphone.
 /// C'est le seul endroit à remplacer le jour où un serveur arrive.
@@ -31,7 +36,7 @@ class Depot extends ChangeNotifier {
   Map<String, Set<String>> _vues = {};
   String _moiId = 'moi';
 
-  /// Coin à centrer sur la carte (« J’arrive »), consommé par [CartePage].
+  /// Coin à centrer sur la carte (« J'arrive »), consommé par [CartePage].
   String? _carteCibleId;
   String? get carteCibleId => _carteCibleId;
 
@@ -46,9 +51,19 @@ class Depot extends ChangeNotifier {
     return id;
   }
 
-  static Future<Depot> ouvrir() async {
+  static Future<Depot> ouvrir({bool exemples = exemplesActifs}) async {
     final d = Depot._(await SharedPreferences.getInstance());
     final brut = d._prefs.getString(_cle);
+    if (!exemples) {
+      if (brut == null) {
+        d._comptes = [const Compte(id: 'moi', nom: 'Moi')];
+      } else {
+        d._lire(jsonDecode(brut) as Map<String, dynamic>);
+      }
+      // Nettoie aussi un téléphone qui avait une version de test.
+      await d.retirerExemples();
+      return d;
+    }
     if (brut == null) {
       await d._chargerBaseFictive();
       await d._enregistrer();
@@ -169,6 +184,8 @@ class Depot extends ChangeNotifier {
         if ((c.categorieSlug ?? '').toLowerCase() == cle) c,
     ];
   }
+
+  bool connaitAvis(String id) => _avis.any((a) => a.id == id);
 
   Coin? coin(String id) => _coins.where((c) => c.id == id).firstOrNull;
 
@@ -322,7 +339,7 @@ class Depot extends ChangeNotifier {
     return c;
   }
 
-  /// Remplace les avis d’un lieu par ceux du serveur (et assure les comptes auteurs).
+  /// Remplace les avis d'un lieu par ceux du serveur (et assure les comptes auteurs).
   Future<void> importerAvisLieu(
     String coinId,
     List<Avis> avis, {
@@ -350,11 +367,9 @@ class Depot extends ChangeNotifier {
       for (final a in e.value) {
         await _assurerCompte(a.auteurId, pseudos[a.auteurId] ?? 'Anonyme');
       }
-      _avis.removeWhere((a) => a.coinId == e.key && estUuid(a.id));
-      final vus = <String>{};
-      for (final a in e.value) {
-        if (vus.add(a.id)) _avis.add(a);
-      }
+      final recus = {for (final a in e.value) a.id: a};
+      _avis.removeWhere((a) => recus.containsKey(a.id));
+      _avis.addAll(recus.values);
     }
     await _enregistrer();
   }

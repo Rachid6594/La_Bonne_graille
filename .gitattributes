@@ -1,3 +1,6 @@
 # Scripts et fichiers de configuration du serveur : toujours en fins de ligne Unix.
 *.sh text eol=lf
-deploy/* text eol=lf
+deploy/** text eol=lf
+*Dockerfile text eol=lf
+.dockerignore text eol=lf
+docker-compose.yaml text eol=lf

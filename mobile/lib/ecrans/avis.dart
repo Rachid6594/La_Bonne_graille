@@ -56,7 +56,7 @@ class _AvisPageState extends State<AvisPage> {
       final octets = await f?.readAsBytes();
       if (octets != null && mounted) setState(() => _photo = octets);
     } catch (_) {
-      if (mounted) dire(context, 'Impossible d’accéder à la photo.');
+      if (mounted) dire(context, "Impossible d'accéder à la photo.");
     }
   }
 
@@ -67,13 +67,13 @@ class _AvisPageState extends State<AvisPage> {
       backgroundColor: Colors.white,
       builder: (ctx) {
         final depot = Graille.of(ctx);
-        // Tous les coins du cache (pas seulement l’univers « actif » / porc).
+        // Tous les coins du cache (pas seulement l'univers « actif » / porc).
         final coins = List<Coin>.of(depot.tousLesCoins)
           ..sort((a, b) => a.nom.toLowerCase().compareTo(b.nom.toLowerCase()));
         return coins.isEmpty
             ? const Padding(
                 padding: EdgeInsets.fromLTRB(24, 0, 24, 40),
-                child: Text('Aucun coin. Ajoute-le d’abord depuis la carte.'),
+                child: Text("Aucun coin. Ajoute-le d'abord depuis la carte."),
               )
             : ListView(
                 shrinkWrap: true,
@@ -104,7 +104,7 @@ class _AvisPageState extends State<AvisPage> {
 
   Future<void> _publier() async {
     final id = _coinId;
-    if (id == null) return dire(context, 'Choisis d’abord le coin.');
+    if (id == null) return dire(context, "Choisis d'abord le coin.");
     if (_note == 0) return dire(context, 'Donne une note avant de publier.');
 
     final api = ApiScope.lire(context);
@@ -131,7 +131,7 @@ class _AvisPageState extends State<AvisPage> {
               octets: _photo!,
             );
           } catch (_) {
-            // L’avis est déjà en ligne ; la photo reste locale.
+            // L'avis est déjà en ligne ; la photo reste locale.
           }
         }
       } on ApiException catch (e) {
@@ -142,7 +142,7 @@ class _AvisPageState extends State<AvisPage> {
       } catch (_) {
         if (!mounted) return;
         setState(() => _envoi = false);
-        dire(context, 'L’avis n’a pas pu être envoyé. Réessaie.');
+        dire(context, "L'avis n'a pas pu être envoyé. Réessaie.");
         return;
       }
     } else {
@@ -164,7 +164,7 @@ class _AvisPageState extends State<AvisPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _envoi = false);
-      dire(context, 'L’avis n’a pas pu être enregistré. Réessaie sans photo.');
+      dire(context, "L'avis n'a pas pu être enregistré. Réessaie sans photo.");
     }
   }
 
@@ -314,7 +314,7 @@ class _AvisPageState extends State<AvisPage> {
                           maxLength: 280,
                           style: outfit(color: Colors.white, fontSize: 15),
                           decoration: InputDecoration(
-                            hintText: 'La cuisson, l’attente, l’ambiance',
+                            hintText: "La cuisson, l'attente, l'ambiance",
                             hintStyle: outfit(color: const Color(0xFFD3C0C9)),
                             counterStyle: outfit(
                               color: const Color(0xFFD3C0C9),

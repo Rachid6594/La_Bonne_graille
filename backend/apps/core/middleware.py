@@ -1,6 +1,11 @@
+import logging
 from functools import cache
 
 from django.conf import settings
+from django.db import connection
+from django.http import JsonResponse
+
+logger = logging.getLogger(__name__)
 
 # Tuiles du fond de carte du formulaire des lieux dans l'admin Django (ol.source.OSM d'OpenLayers).
 OSM_TILES = 'https://tile.openstreetmap.org'
@@ -41,4 +46,31 @@ class AdminContentSecurityPolicyMiddleware:
             attribute = '_csp_ro_config' if settings.CSP_REPORT_ONLY else '_csp_config'
             if not hasattr(response, attribute):
                 setattr(response, attribute, admin_csp_policy())
+        return response
+
+
+class HealthCheckMiddleware:
+    """
+    Répond à GET /api/health/ pour Docker, Coolify et l'appli mobile : 200 si la base répond, 503 sinon.
+    Placé tout en haut : la sonde interroge le conteneur en HTTP avec l'hôte 127.0.0.1, que la redirection
+    HTTPS et ALLOWED_HOSTS refuseraient. La réponse ne dit rien de plus sur le serveur.
+    """
+
+    path = '/api/health/'
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path_info != self.path or request.method not in {'GET', 'HEAD'}:
+            return self.get_response(request)
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT 1')
+        except Exception:
+            logger.exception('Santé : la base ne répond pas.')
+            response = JsonResponse({'status': 'error'}, status=503)
+        else:
+            response = JsonResponse({'status': 'ok'})
+        response['Cache-Control'] = 'no-store'
         return response

@@ -11,7 +11,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema
 from rest_framework import generics, status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import AllowAny, IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -42,18 +42,7 @@ from apps.core.services import (
     ReportService,
     ReviewService,
 )
-
-
-class WriteThrottleMixin:
-    """Limite le nombre d'écritures (POST, PATCH...) sans limiter la lecture."""
-
-    write_throttle_scope = 'contributions'
-
-    def get_throttles(self):
-        if self.request.method in SAFE_METHODS:
-            return []
-        self.throttle_scope = self.write_throttle_scope
-        return super().get_throttles()
+from apps.core.throttling import WriteThrottleMixin
 
 
 def image_or_400(save, uploaded):
@@ -122,12 +111,12 @@ class CategoryListAPIView(generics.ListAPIView):
         return CategoryService().list_active()
 
 
-@extend_schema(tags=['lieux'])
 class MapAppearanceAPIView(APIView):
     """Icône de position utilisateur et autres réglages d'apparence carte."""
 
     permission_classes = [AllowAny]
 
+    @extend_schema(tags=['lieux'], responses={200: MapAppearanceSerializer})
     def get(self, request):
         settings = MapSettingsService().get()
         return Response(MapAppearanceSerializer(settings, context={'request': request}).data)

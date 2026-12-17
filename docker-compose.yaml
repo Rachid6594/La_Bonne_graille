@@ -1,0 +1,133 @@
+# Production sur Coolify (type « Docker Compose », ce fichier à la racine). Mode d'emploi : docs/COOLIFY.md.
+# En développement, pas de conteneur : voir README.md.
+#
+# SERVICE_USER_... et SERVICE_PASSWORD_... : Coolify invente ces valeurs au premier déploiement et les garde.
+# Les volumes nommés survivent aux déploiements : base, photos envoyées, sauvegardes.
+
+services:
+  # Seul service relié à Internet : donner le domaine à celui-ci dans Coolify.
+  graille-web:
+    build:
+      context: .
+      dockerfile: deploy/coolify/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      graille-api:
+        condition: service_healthy
+    environment:
+      SITE_ADDRESS: ':80'
+      API_UPSTREAM: graille-api:8000
+    expose:
+      - '80'
+    volumes:
+      - media:/srv/graillemap/media:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1/backoffice/']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  graille-api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      graille-db:
+        condition: service_healthy
+    environment:
+      DJANGO_DEBUG: 'false'
+      DJANGO_SECRET_KEY: ${SERVICE_PASSWORD_64_DJANGO}
+      # À ne jamais changer : les messages déjà envoyés deviendraient illisibles.
+      MESSAGES_ENCRYPTION_KEY: ${SERVICE_PASSWORD_64_MESSAGES}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:?}
+      DJANGO_ADMIN_URL: ${DJANGO_ADMIN_URL:?}
+      # Deux relais devant Django : Traefik (Coolify), puis Caddy (graille-web).
+      DJANGO_NUM_PROXIES: ${DJANGO_NUM_PROXIES:-2}
+      DJANGO_MEDIA_ROOT: /srv/graillemap/media
+      DJANGO_CACHE_DIR: /tmp/graillemap-cache
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+      DB_HOST: graille-db
+      DB_PORT: '5432'
+      DB_NAME: graillemap
+      DB_USER: ${SERVICE_USER_POSTGRES}
+      DB_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      # Premier déploiement seulement : crée le Super Admin. À vider ensuite.
+      DJANGO_SUPERUSER_PSEUDO: ${DJANGO_SUPERUSER_PSEUDO:-}
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-}
+      # Emails (mot de passe oublié)
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DJANGO_DEFAULT_FROM_EMAIL: ${DJANGO_DEFAULT_FROM_EMAIL:-GrailleMap <no-reply@localhost>}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      APPLE_CLIENT_IDS: ${APPLE_CLIENT_IDS:-}
+      PLAY_STORE_URL: ${PLAY_STORE_URL:-}
+      APP_STORE_URL: ${APP_STORE_URL:-}
+    expose:
+      - '8000'
+    volumes:
+      - media:/srv/graillemap/media
+    healthcheck:
+      test: ['CMD', 'python', '-c', "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      # Le temps des migrations.
+      start_period: 120s
+
+  graille-db:
+    image: postgis/postgis:18-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: graillemap
+      POSTGRES_USER: ${SERVICE_USER_POSTGRES}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # -h : sans lui, la sonde répond oui pendant l'initialisation, avant le vrai démarrage.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d graillemap']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  # Une sauvegarde de la base et des photos par jour (deploy/backup.sh).
+  graille-backup:
+    build:
+      context: .
+      dockerfile: deploy/coolify/backup.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      graille-api:
+        condition: service_healthy
+    environment:
+      DB_HOST: graille-db
+      DB_PORT: '5432'
+      DB_NAME: graillemap
+      DB_USER: ${SERVICE_USER_POSTGRES}
+      DB_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
+      DJANGO_MEDIA_ROOT: /srv/graillemap/media
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      # Copie chiffrée hors du serveur : voir docs/COOLIFY.md.
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+      BACKUP_RCLONE_REMOTE: ${BACKUP_RCLONE_REMOTE:-}
+    volumes:
+      - media:/srv/graillemap/media:ro
+      - backups:/srv/graillemap/backups
+    healthcheck:
+      # Malade si aucune sauvegarde de la base n'a réussi depuis 26 heures.
+      test: ['CMD-SHELL', "find /srv/graillemap/backups -name 'db-*' ! -name '*.partiel' -mmin -1560 | grep -q ."]
+      interval: 5m
+      timeout: 10s
+      retries: 3
+      start_period: 5m
+
+volumes:
+  postgres-data:
+  media:
+  backups:

@@ -1,3 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- API de dev en HTTP sur le réseau local. La version publiée exige HTTPS. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

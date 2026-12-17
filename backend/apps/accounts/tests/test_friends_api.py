@@ -1,7 +1,7 @@
 from django.urls import reverse
 
 from apps.accounts.models import FriendRequest, Friendship
-from apps.core.models import Review
+from apps.core.models import Place, Review
 from apps.core.tests.helpers import ApiTestCase, make_place, make_user
 
 
@@ -110,3 +110,14 @@ class FriendsApiTests(ApiTestCase):
                 user_high=Friendship.ordered_pair(self.awa, self.issa)[1],
             ).exists(),
         )
+
+    def test_latest_review_ignores_places_not_visible(self):
+        Friendship.objects.create(**dict(zip(('user_low', 'user_high'), Friendship.ordered_pair(self.awa, self.issa))))
+        Review.objects.create(place=make_place(name='Coin visible'), author=self.issa, rating=4)
+        Review.objects.create(
+            place=make_place(name='Coin en attente', status=Place.Status.PENDING), author=self.issa, rating=5,
+        )
+
+        friends = self.client.get(reverse('accounts:friend-list')).data
+
+        self.assertEqual(friends[0]['dernier_avis']['place_name'], 'Coin visible')

@@ -25,6 +25,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='mapsettings',
             name='user_location_icon',
-            field=models.FileField(blank=True, help_text='Pastille « moi » sur la carte (SVG ou PNG). Sinon l’icône par défaut.', upload_to=apps.core.models.user_location_icon_upload_to, validators=[django.core.validators.FileExtensionValidator(['svg', 'png'])], verbose_name='icône position utilisateur'),
+            field=models.FileField(blank=True, help_text="Pastille « moi » sur la carte (SVG ou PNG). Sinon l'icône par défaut.", upload_to=apps.core.models.user_location_icon_upload_to, validators=[django.core.validators.FileExtensionValidator(['svg', 'png'])], verbose_name='icône position utilisateur'),
         ),
     ]

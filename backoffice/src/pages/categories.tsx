@@ -106,6 +106,8 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
         }
       : EMPTY,
   )
+  // Texte tel qu'il est tapé : le découper à chaque touche effaçait la virgule et l'espace en fin de saisie.
+  const [criteria, setCriteria] = useState(draft.rating_criteria.join(', '))
   const [image, setImage] = useState<File | null>(null)
   const [iconFile, setIconFile] = useState<File | null>(null)
   const [removeIconFile, setRemoveIconFile] = useState(false)
@@ -113,9 +115,13 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
 
   const save = useMutation({
     mutationFn: async () => {
+      const body: Draft = {
+        ...draft,
+        rating_criteria: criteria.split(',').map((item) => item.trim()).filter(Boolean),
+      }
       const saved = category
-        ? await api.patch<AdminCategory>(`/api/admin/categories/${category.id}/`, draft)
-        : await api.post<AdminCategory>('/api/admin/categories/', draft)
+        ? await api.patch<AdminCategory>(`/api/admin/categories/${category.id}/`, body)
+        : await api.post<AdminCategory>('/api/admin/categories/', body)
       if (image) await api.upload(`/api/admin/categories/${saved.id}/image/`, image)
       if (iconFile) await api.upload(`/api/admin/categories/${saved.id}/icon/`, iconFile, 'icon_file')
       else if (removeIconFile) await api.delete(`/api/admin/categories/${saved.id}/icon/`)
@@ -222,7 +228,7 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
             <Input id="cat-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
           </div>
           <div className="sm:col-span-2 border-t pt-4">
-            <p className="mb-3 text-sm font-medium">Notation dans l’appli</p>
+            <p className="mb-3 text-sm font-medium">Notation dans l'appli</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="cat-unit">Unité de note (singulier)</Label>
@@ -241,16 +247,8 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
                   id="cat-criteria"
                   required
                   placeholder="Tendre, Cuisson, Piment, Prix"
-                  value={draft.rating_criteria.join(', ')}
-                  onChange={(e) =>
-                    set(
-                      'rating_criteria',
-                      e.target.value
-                        .split(',')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    )
-                  }
+                  value={criteria}
+                  onChange={(e) => setCriteria(e.target.value)}
                 />
                 {fieldError('rating_criteria')}
               </div>
@@ -325,7 +323,7 @@ function UserLocationIconCard() {
         <div className="min-w-0 flex-1">
           <p className="font-medium">Icône « moi » sur la carte</p>
           <p className="text-sm text-muted-foreground">
-            Pastille de la position GPS dans l’appli. SVG ou PNG. Sans fichier envoyé, l’icône citron par défaut s’affiche.
+            Pastille de la position GPS dans l'appli. SVG ou PNG. Sans fichier envoyé, l'icône citron par défaut s'affiche.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

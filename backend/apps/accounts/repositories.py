@@ -1,10 +1,12 @@
 import re
 import secrets
 
-from django.db.models import Q
+from django.db.models import Case, Count, F, Q, When
 from django.utils import timezone
 
-from apps.accounts.models import AuthIdentity, FriendRequest, Friendship, User, generate_invitation_code
+from apps.accounts.models import (
+    AuthIdentity, DirectMessage, FriendRequest, Friendship, User, generate_invitation_code,
+)
 from apps.core.repositories.base import BaseRepository
 
 PSEUDO_ALLOWED = re.compile(r'[^\w.-]')
@@ -14,6 +16,9 @@ class UserRepository(BaseRepository[User]):
     @property
     def model(self) -> type[User]:
         return User
+
+    def get_active(self, pk) -> User | None:
+        return self.model.objects.filter(pk=pk, is_active=True).first()
 
     def touch_last_login(self, user: User) -> None:
         user.last_login = timezone.now()
@@ -151,3 +156,44 @@ class FriendRepository:
         user.invitation_code = code
         user.save(update_fields=['invitation_code'])
         return code
+
+
+class MessageRepository:
+    """Messages entre potes. Le texte est chiffré en base (apps.accounts.message_crypto)."""
+
+    def thread(self, user: User, other: User):
+        return (
+            DirectMessage.objects.filter(Q(sender=user, recipient=other) | Q(sender=other, recipient=user))
+            .select_related('sender', 'recipient', 'place')
+            .order_by('-created_at')
+        )
+
+    def mark_read(self, user: User, other: User) -> int:
+        return DirectMessage.objects.filter(
+            sender=other, recipient=user, read_at__isnull=True,
+        ).update(read_at=timezone.now())
+
+    def create(self, **data) -> DirectMessage:
+        return DirectMessage.objects.create(**data)
+
+    def latest_by_friend(self, user: User, friend_ids) -> dict:
+        """Dernier message échangé avec chaque pote, sans charger tout l'historique."""
+        latest = (
+            DirectMessage.objects.filter(
+                Q(sender=user, recipient_id__in=friend_ids) | Q(recipient=user, sender_id__in=friend_ids),
+            )
+            .annotate(friend_id=Case(When(sender=user, then=F('recipient_id')), default=F('sender_id')))
+            .select_related('sender', 'recipient', 'place')
+            .order_by('friend_id', '-created_at')
+            .distinct('friend_id')
+        )
+        return {message.friend_id: message for message in latest}
+
+    def unread_by_friend(self, user: User, friend_ids) -> dict:
+        rows = (
+            DirectMessage.objects.filter(recipient=user, sender_id__in=friend_ids, read_at__isnull=True)
+            .order_by()
+            .values('sender_id')
+            .annotate(unread=Count('pk'))
+        )
+        return {row['sender_id']: row['unread'] for row in rows}

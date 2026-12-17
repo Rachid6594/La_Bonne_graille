@@ -68,6 +68,10 @@ class _CartePageState extends State<CartePage> {
   ml.Symbol? _symboleMoi;
   LatLng? _maPos;
 
+  /// Dernier rechargement réussi des lieux.
+  DateTime? _dernierSync;
+  static const _delaiSync = Duration(minutes: 5);
+
   static const _seuilTirage = 72.0;
   static const _pitch3d = 55.0;
 
@@ -126,7 +130,10 @@ class _CartePageState extends State<CartePage> {
       // Pas de setStyle ici : ça forçait un rechargement complet à chaque coupure.
       setState(() => _enLigne = ok);
     }
-    if (ok) await _syncLieux();
+    final dernier = _dernierSync;
+    final perime =
+        dernier == null || DateTime.now().difference(dernier) > _delaiSync;
+    if (ok && (vientEnLigne || perime)) await _syncLieux();
     if (vientEnLigne) {
       unawaited(
         assurerPackOuaga(
@@ -146,6 +153,7 @@ class _CartePageState extends State<CartePage> {
       final coins = await api.places.lister();
       unawaited(_chargerIconeMoi());
       if (!mounted) return;
+      _dernierSync = DateTime.now();
       if (cats.isNotEmpty) {
         setState(() => _categories = cats);
       }
@@ -154,9 +162,13 @@ class _CartePageState extends State<CartePage> {
         await _majCercles();
         return;
       }
-      await Graille.lire(context).importerLieuxServeur(coins);
+      final depot = Graille.lire(context);
+      await depot.importerLieuxServeur(coins);
       if (!mounted) return;
-      setState(() => _choisi = null);
+      // La fiche ouverte reste ouverte, sauf si le lieu n'est plus sur la carte.
+      if (_choisi != null && depot.coin(_choisi!) == null) {
+        setState(() => _choisi = null);
+      }
       await _majCercles();
       if (direOk && mounted) {
         dire(
@@ -426,7 +438,7 @@ class _CartePageState extends State<CartePage> {
       return;
     }
 
-    dire(context, 'Calcul de l’itinéraire…');
+    dire(context, "Calcul de l'itinéraire…");
     final points = await tracerVers(depart, coin.position);
     if (!mounted || _ctrl == null) return;
 
@@ -1307,7 +1319,7 @@ class _Fiche extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: onArriver,
                     icon: const Icon(Icons.near_me_outlined),
-                    label: const Text('J’arrive'),
+                    label: const Text("J'arrive"),
                   ),
                 ),
                 Expanded(

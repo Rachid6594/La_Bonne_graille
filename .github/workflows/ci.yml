@@ -59,6 +59,7 @@ jobs:
           DJANGO_ALLOWED_HOSTS: graillemap.example
           EMAIL_HOST: smtp.graillemap.example
           DJANGO_ADMIN_URL: gestion-ci/
+          MESSAGES_ENCRYPTION_KEY: cle-de-test-pour-la-ci-seulement
         run: |
           DJANGO_SECRET_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(50))") \
             python manage.py check --deploy --fail-level WARNING

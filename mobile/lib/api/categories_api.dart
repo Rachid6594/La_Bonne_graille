@@ -22,7 +22,7 @@ class CategorieApi {
   final String? iconUrl;
   final int placeCount;
 
-  /// Unité de note au singulier (ex. groin, thon) — vient du back.
+  /// Unité de note au singulier (ex. groin, thon), envoyée par l'API.
   final String unite;
   final List<String> criteres;
   final List<String> verdicts;

@@ -901,7 +901,7 @@ class _PublicationState extends State<_Publication>
             TextButton.icon(
               onPressed: () => yAller(context, c),
               icon: const Icon(Icons.near_me_outlined, size: 18),
-              label: const Text('J’arrive'),
+              label: const Text("J'arrive"),
             ),
           ],
         ),

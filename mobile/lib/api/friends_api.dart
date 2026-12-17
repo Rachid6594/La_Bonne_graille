@@ -114,7 +114,7 @@ class FriendsApi {
     return DemandeAmi(
       id: j['id']?.toString() ?? '',
       fromUserId: from['id']?.toString() ?? '',
-      fromPseudo: from['pseudo'] as String? ?? 'Quelqu’un',
+      fromPseudo: from['pseudo'] as String? ?? "Quelqu'un",
     );
   }
 }

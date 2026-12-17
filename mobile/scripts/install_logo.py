@@ -66,7 +66,7 @@ def main() -> None:
     master = make_square(clean, 1024, scale=0.98)
     master.save(assets / 'logo.png', optimize=True)
     master.save(assets / 'app_icon.png', optimize=True)
-    # Remplace l’ancien cochon (icône historique).
+    # Remplace l'ancien cochon (icône historique).
     make_opaque_icon(clean, 512).save(assets / 'cochon.png')
 
     res = ROOT / 'android' / 'app' / 'src' / 'main' / 'res'

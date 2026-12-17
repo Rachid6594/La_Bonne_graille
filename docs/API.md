@@ -6,6 +6,8 @@ Ce document explique le fonctionnement général et les points à connaître cô
 - Base en développement : `http://10.0.2.2:8000` depuis l'émulateur Android (`http://127.0.0.1:8000` sur la machine).
 - Format : JSON, clés en `snake_case`, identifiants en UUID, dates ISO 8601 (fuseau `Africa/Ouagadougou`).
 - Coordonnées : `latitude` et `longitude` en degrés décimaux (WGS 84), comme le GPS du téléphone.
+- `GET /api/health/` : 200 quand le serveur est joignable et la base disponible, 503 sinon. Très léger : c'est la
+  route à appeler pour savoir si l'appli est en ligne, jamais la liste des lieux.
 
 ## Authentification
 

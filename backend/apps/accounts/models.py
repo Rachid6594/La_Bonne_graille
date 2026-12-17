@@ -56,7 +56,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Photo fournie par Google à l'inscription, utilisée tant qu'aucun avatar n'est envoyé.
     avatar_url = models.URLField('avatar externe', max_length=500, blank=True)
     role = models.CharField('rôle', max_length=20, choices=Role.choices, default=Role.USER)
-    invitation_code = models.CharField('code d’invitation', max_length=12, unique=True)
+    invitation_code = models.CharField("code d'invitation", max_length=12, unique=True)
     notifications_enabled = models.BooleanField('notifications actives', default=True)
     is_active = models.BooleanField('actif', default=True)
     created_at = models.DateTimeField('créé le', auto_now_add=True)
@@ -234,7 +234,7 @@ class DirectMessage(models.Model):
     recipient = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name='messages_received', verbose_name='destinataire',
     )
-    # Stocké chiffré (prefix enc:v1:…) — voir apps.accounts.message_crypto.
+    # Stocké chiffré (préfixe enc:v1:…), voir apps.accounts.message_crypto.
     text = models.TextField('texte', blank=True)
     place = models.ForeignKey(
         'core.Place',

@@ -42,7 +42,7 @@ class FetePage extends StatelessWidget {
                     const Spacer(),
                     Surgit(
                       child: Text(
-                        'C’est publié !',
+                        "C'est publié !",
                         textAlign: TextAlign.center,
                         style: sticker(38, couleur: Colors.white),
                       ),

@@ -1,5 +1,7 @@
 # Mise en ligne (sans Docker)
 
+Avec Coolify, suivre plutôt [COOLIFY.md](COOLIFY.md).
+
 Un seul serveur Linux (Ubuntu 26.04, 2 Go de RAM suffisent pour commencer) avec :
 
 | Composant | Rôle |
@@ -65,10 +67,10 @@ sudo chmod 640 /etc/graillemap.env
 sudo nano /etc/graillemap.env
 ```
 
-À remplir au minimum : `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+À remplir au minimum : `DJANGO_SECRET_KEY`, `MESSAGES_ENCRYPTION_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
 (avec le mot de passe de l'étape 3), `DJANGO_ADMIN_URL` (adresse de l'admin Django, difficile à deviner) et l'envoi
 d'emails (`EMAIL_*`) pour le mot de passe oublié. `check --deploy` refuse la mise en ligne tant que l'admin est
-à l'adresse `/admin/` ou qu'aucun serveur d'emails n'est configuré. Les sauvegardes (`BACKUP_*`) sont décrites
+à l'adresse `/admin/`, qu'aucun serveur d'emails n'est configuré ou que la clé des messages manque. Les sauvegardes (`BACKUP_*`) sont décrites
 à l'étape 7.
 `GOOGLE_CLIENT_IDS` et `APPLE_CLIENT_IDS` sont fournis par le dev mobile ; `PLAY_STORE_URL` et `APP_STORE_URL`
 affichent les boutons de téléchargement sur le site dès qu'ils sont remplis.
@@ -186,6 +188,9 @@ sont lisibles.
 journalctl -u graillemap -f      # journaux de Django et gunicorn
 journalctl -u caddy -f           # journaux HTTP et certificats
 ```
+
+`/api/health/` répond `{"status": "ok"}` (200) quand Django et la base marchent, 503 sinon : à donner à un outil
+de surveillance.
 
 ## Fonds de carte
 

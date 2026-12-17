@@ -62,7 +62,7 @@ class GrailleWidget : AppWidgetProvider() {
                 when {
                     soir -> "Ce soir, on va"
                     heure in 11..15 -> "Ce midi, on va"
-                    else -> "Aujourd’hui, on va"
+                    else -> "Aujourd'hui, on va"
                 },
             )
             val coins = JSONArray(prefs(context).getString(CLE_COINS, null) ?: "[]")

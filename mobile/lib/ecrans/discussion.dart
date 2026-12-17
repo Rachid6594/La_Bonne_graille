@@ -48,7 +48,7 @@ Future<void> partagerLieuAvecPote(
   }
   if (!context.mounted) return;
   if (amis.isEmpty) {
-    dire(context, 'Ajoute un pote d’abord pour partager');
+    dire(context, "Ajoute un pote d'abord pour partager");
     return;
   }
   final choix = await showModalBottomSheet<AmiChoix>(

@@ -91,7 +91,7 @@ class PlacesApi {
     ];
   }
 
-  /// Propose un lieu (PENDING jusqu’à validation admin). Auth obligatoire.
+  /// Propose un lieu (PENDING jusqu'à validation admin). Auth obligatoire.
   Future<Coin> proposer({
     required String nom,
     required LatLng position,

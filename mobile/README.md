@@ -1,6 +1,6 @@
 # Graille (mobile)
 
-App Flutter des coins (porc d’abord), branchée plus tard sur l’API Django.
+App Flutter des coins (porc d'abord), branchée plus tard sur l'API Django.
 
 ## Carte
 

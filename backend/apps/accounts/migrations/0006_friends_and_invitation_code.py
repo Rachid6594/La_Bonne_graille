@@ -41,13 +41,13 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='user',
             name='invitation_code',
-            field=models.CharField(blank=True, default='', max_length=12, verbose_name='code d’invitation'),
+            field=models.CharField(blank=True, default='', max_length=12, verbose_name="code d'invitation"),
         ),
         migrations.RunPython(fill_invitation_codes, noop_reverse),
         migrations.AlterField(
             model_name='user',
             name='invitation_code',
-            field=models.CharField(max_length=12, unique=True, verbose_name='code d’invitation'),
+            field=models.CharField(max_length=12, unique=True, verbose_name="code d'invitation"),
         ),
         migrations.CreateModel(
             name='FriendRequest',

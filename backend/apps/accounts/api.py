@@ -31,9 +31,10 @@ from apps.accounts.serializers import (
     RefreshTokenSerializer,
     RegisterSerializer,
 )
-from apps.core.pagination import StandardPagination
 from apps.accounts.services import AccountService, AuthError, AuthService
 from apps.core.exceptions import DomainError
+from apps.core.pagination import StandardPagination
+from apps.core.throttling import WriteThrottleMixin
 
 
 def auth_response(request, user, created: bool | None = None, http_status=status.HTTP_200_OK) -> Response:
@@ -187,7 +188,7 @@ class AvatarAPIView(APIView):
 class InvitationCodeRotateAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(responses={200: MeSerializer}, tags=['compte'])
+    @extend_schema(request=None, responses={200: MeSerializer}, tags=['compte'])
     def post(self, request):
         user = FriendService().rotate_invitation_code(request.user)
         return Response(MeSerializer(user, context={'request': request}).data)
@@ -214,7 +215,7 @@ class FriendDetailAPIView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class FriendRequestListCreateAPIView(APIView):
+class FriendRequestListCreateAPIView(WriteThrottleMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(responses={200: FriendRequestSerializer(many=True)}, tags=['potes'])
@@ -295,22 +296,17 @@ class ConversationListAPIView(APIView):
         return Response(ConversationSerializer(rows, many=True, context={'request': request}).data)
 
 
-class FriendMessageListCreateAPIView(APIView):
+class FriendMessageListCreateAPIView(WriteThrottleMixin, APIView):
     """Fil de discussion avec un pote. POST : texte et/ou lieu partagé."""
 
     permission_classes = [IsAuthenticated]
-    throttle_scope = 'messages'
+    write_throttle_scope = 'messages'
 
     @extend_schema(responses={200: DirectMessageSerializer(many=True)}, tags=['messages'])
     def get(self, request, user_id):
         service = MessageService()
         try:
-            queryset = service.list_thread(request.user, user_id)
-            from apps.accounts.models import User
-
-            peer = User.objects.filter(pk=user_id).first()
-            if peer is not None:
-                service.mark_read(request.user, peer)
+            queryset = service.open_thread(request.user, user_id)
         except DomainError as exc:
             raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
         paginator = StandardPagination()
@@ -336,10 +332,6 @@ class FriendMessageListCreateAPIView(APIView):
             )
         except DomainError as exc:
             raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
-        message = (
-            type(message).objects.select_related('sender', 'recipient', 'place')
-            .get(pk=message.pk)
-        )
         return Response(
             DirectMessageSerializer(message, context={'request': request}).data,
             status=status.HTTP_201_CREATED,

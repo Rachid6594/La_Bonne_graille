@@ -1,6 +1,6 @@
 from django.db.models import Count, Q
 
-from apps.core.models import Report, Review, ReviewPhoto
+from apps.core.models import Place, Report, Review, ReviewPhoto
 
 from .base import BaseRepository
 
@@ -31,6 +31,18 @@ class ReviewRepository(BaseRepository[Review]):
 
     def list_published_for_place(self, place):
         return self._with_relations(self.model.objects.filter(place=place, status=Review.Status.PUBLISHED))
+
+    def latest_published_by_authors(self, author_ids) -> dict:
+        """Dernier avis publié de chaque auteur, sur un lieu visible de tous : {auteur: avis}."""
+        reviews = (
+            self.model.objects.filter(
+                author_id__in=author_ids, status=Review.Status.PUBLISHED, place__status=Place.Status.PUBLISHED,
+            )
+            .select_related('place')
+            .order_by('author_id', '-created_at')
+            .distinct('author_id')
+        )
+        return {review.author_id: review for review in reviews}
 
     def list_by_author(self, author):
         return self._with_relations(self.model.objects.filter(author=author))

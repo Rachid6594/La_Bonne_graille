@@ -19,6 +19,7 @@ views / api  →  services  →  repositories  →  models (ORM)
 Documentation :
 
 - [docs/API.md](docs/API.md) : utilisation de l'API (authentification, lieux, avis, photos, signalements). Référence complète sur `/api/docs/`.
+- [docs/COOLIFY.md](docs/COOLIFY.md) : mise en ligne avec Coolify (`docker-compose.yaml`).
 - [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) : mise en ligne sur un serveur Linux, sans Docker.
 
 ## Prérequis

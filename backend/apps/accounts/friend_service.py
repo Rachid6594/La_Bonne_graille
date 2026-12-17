@@ -3,29 +3,25 @@ from django.db import transaction
 from apps.accounts.models import FriendRequest, Friendship, User
 from apps.accounts.repositories import FriendRepository
 from apps.core.exceptions import DomainError
-from apps.core.models import Review
+from apps.core.repositories import ReviewRepository
 
 
 class FriendService:
-    def __init__(self, repository: FriendRepository | None = None) -> None:
+    def __init__(
+        self,
+        repository: FriendRepository | None = None,
+        reviews: ReviewRepository | None = None,
+    ) -> None:
         self.repository = repository or FriendRepository()
+        self.reviews = reviews or ReviewRepository()
 
     def list_friends_with_latest_review(self, user: User) -> list[dict]:
         friends = self.repository.list_friends(user)
         if not friends:
             return []
-        friend_ids = [f.pk for f in friends]
-        latest_by_author: dict = {}
-        reviews = (
-            Review.objects.filter(author_id__in=friend_ids, status=Review.Status.PUBLISHED)
-            .select_related('place')
-            .order_by('author_id', '-created_at')
-        )
-        for review in reviews:
-            if review.author_id not in latest_by_author:
-                latest_by_author[review.author_id] = review
+        latest = self.reviews.latest_published_by_authors([friend.pk for friend in friends])
         return [
-            {'user': friend, 'dernier_avis': latest_by_author.get(friend.pk)}
+            {'user': friend, 'dernier_avis': latest.get(friend.pk)}
             for friend in friends
         ]
 
@@ -36,9 +32,9 @@ class FriendService:
     def send_request(self, from_user: User, invitation_code: str) -> FriendRequest:
         to_user = self.repository.get_by_invitation_code(invitation_code)
         if to_user is None:
-            raise DomainError('Code d’invitation inconnu.', field='invitation_code')
+            raise DomainError("Code d'invitation inconnu.", field='invitation_code')
         if to_user.pk == from_user.pk:
-            raise DomainError('Tu ne peux pas t’ajouter toi-même.', field='invitation_code')
+            raise DomainError("Tu ne peux pas t'ajouter toi-même.", field='invitation_code')
         if self.repository.are_friends(from_user, to_user):
             raise DomainError('Vous êtes déjà potes.', field='invitation_code')
         existing = self.repository.get_pending(from_user, to_user)
@@ -73,7 +69,7 @@ class FriendService:
         except User.DoesNotExist as exc:
             raise DomainError('Pote introuvable.') from exc
         if not self.repository.remove_friendship(user, other):
-            raise DomainError('Ce compte n’est pas dans tes potes.')
+            raise DomainError("Ce compte n'est pas dans tes potes.")
 
     def rotate_invitation_code(self, user: User) -> User:
         self.repository.rotate_invitation_code(user)

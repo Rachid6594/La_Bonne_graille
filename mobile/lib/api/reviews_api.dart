@@ -109,6 +109,6 @@ class AvisServeur {
   }
 }
 
-/// Alias pour le POST qui renvoie le même JSON qu’un avis listé.
+/// Alias pour le POST qui renvoie le même JSON qu'un avis listé.
 Avis avisDepuisJson(Map<String, dynamic> j, {String? placeId}) =>
     AvisServeur.depuisJson(j, placeId: placeId).avis;

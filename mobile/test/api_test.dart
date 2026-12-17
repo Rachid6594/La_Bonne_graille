@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:graille/api/client.dart';
 import 'package:graille/api/places_api.dart';
+import 'package:graille/api/session.dart';
 import 'package:graille/depot.dart';
 import 'package:graille/modeles.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,7 +69,7 @@ void main() {
   group('Depot.importerLieuxServeur', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
-    test('remplace les exemples quand l’API renvoie des lieux', () async {
+    test("remplace les exemples quand l'API renvoie des lieux", () async {
       final d = await Depot.ouvrir();
       expect(d.aDesExemples, isTrue);
       await d.importerLieuxServeur([
@@ -87,6 +91,56 @@ void main() {
       final n = d.nbCoinsHorsLigne;
       await d.importerLieuxServeur([]);
       expect(d.nbCoinsHorsLigne, n);
+    });
+
+    test("un avis reçu n'efface pas les autres avis du même lieu", () async {
+      const lieu = '22222222-2222-2222-2222-222222222222';
+      Avis avis(String id, int note) => Avis(
+        id: id,
+        coinId: lieu,
+        auteurId: 'a$note',
+        note: note,
+        date: DateTime(2026, 12, 17),
+      );
+      const premier = '33333333-3333-3333-3333-333333333333';
+      const second = '44444444-4444-4444-4444-444444444444';
+      final d = await Depot.ouvrir();
+      await d.fusionnerAvisServeur([avis(premier, 2)]);
+      await d.fusionnerAvisServeur([avis(second, 4)]);
+      await d.fusionnerAvisServeur([avis(premier, 3)]);
+      expect(d.avisDe(lieu).map((a) => a.id).toSet(), {premier, second});
+      expect(d.note(lieu), 3.5);
+    });
+  });
+
+  group('Session quand le jeton a expiré', () {
+    Future<SessionApi> session(int statutRefresh) async {
+      SharedPreferences.setMockInitialValues({
+        'api_access': 'vieux',
+        'api_refresh': 'refresh',
+      });
+      final s = await SessionApi.ouvrir();
+      final client = ApiClient(
+        s,
+        httpClient: MockClient(
+          (req) async => req.url.path.endsWith('/refresh/')
+              ? http.Response('{}', statutRefresh)
+              : http.Response('{"detail": "expiré"}', 401),
+        ),
+      );
+      await expectLater(
+        client.get('/api/me/', auth: true),
+        throwsA(isA<ApiException>()),
+      );
+      return s;
+    }
+
+    test('le serveur redémarre (502) : on reste connecté', () async {
+      expect((await session(502)).connecte, isTrue);
+    });
+
+    test('le serveur refuse le refresh (401) : on est déconnecté', () async {
+      expect((await session(401)).connecte, isFalse);
     });
   });
 }

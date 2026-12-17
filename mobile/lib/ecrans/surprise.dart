@@ -11,7 +11,7 @@ import 'coin.dart';
 
 /// La roue « On mange où ? ».
 /// [parmi] = pool filtré (ex. catégorie carte) ; sinon tous les coins.
-/// [univers] ne sert qu’au thème couleur de la roue.
+/// [univers] ne sert qu'au thème couleur de la roue.
 Future<void> lancerSurprise(
   BuildContext context, [
   Univers? univers,
@@ -26,7 +26,7 @@ Future<void> lancerSurprise(
       context,
       parmi != null
           ? 'Aucun coin dans ce filtre.'
-          : 'Ajoute d’abord un coin sur la carte.',
+          : "Ajoute d'abord un coin sur la carte.",
     );
     return Future.value();
   }

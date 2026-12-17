@@ -26,10 +26,10 @@ class CategorySerializer(serializers.ModelSerializer):
     icon_url = serializers.SerializerMethodField(help_text='Icône SVG en couleur à afficher pour la catégorie')
     image_url = serializers.SerializerMethodField()
     place_count = serializers.IntegerField(read_only=True, default=0, help_text='Lieux publiés')
-    rating_unit = serializers.CharField(help_text='Unité de note au singulier (groin, thon…)')
+    rating_unit = serializers.CharField(max_length=40, help_text='Unité de note au singulier (groin, thon…)')
     rating_criteria = serializers.ListField(
         child=serializers.CharField(max_length=40),
-        help_text='Critères détaillés affichés dans l’appli',
+        help_text="Critères détaillés affichés dans l'appli",
     )
     rating_verdicts = serializers.ListField(
         child=serializers.CharField(max_length=80),
@@ -75,6 +75,9 @@ class AdminCategorySerializer(CategorySerializer):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['icon'].choices = library_keys()
+        # Sans thème de notation envoyé, la catégorie prend celui par défaut du modèle.
+        for name in ('rating_unit', 'rating_criteria', 'rating_verdicts'):
+            self.fields[name].required = False
 
     def get_has_custom_icon(self, category) -> bool:
         return bool(category.icon_file)

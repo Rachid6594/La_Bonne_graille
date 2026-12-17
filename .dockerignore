@@ -1,0 +1,8 @@
+# Contexte des images graille-web et graille-backup : seulement le backoffice et deploy/.
+*
+!backoffice
+!deploy
+**/node_modules
+**/dist
+**/.env
+**/.env.*

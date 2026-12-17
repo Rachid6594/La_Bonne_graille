@@ -124,7 +124,7 @@ class _CoinPageState extends State<CoinPage> {
     if (coin == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Ce coin n’existe plus.')),
+        body: const Center(child: Text("Ce coin n'existe plus.")),
       );
     }
     final u = coin.sonUnivers;
@@ -334,11 +334,11 @@ class _CoinPageState extends State<CoinPage> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    Text('C’est comment, là ?', style: texte.titleLarge),
+                    Text("C'est comment, là ?", style: texte.titleLarge),
                     const SizedBox(height: 4),
                     Text(
                       affluence == null
-                          ? 'Personne ne l’a dit récemment. Tu y es ?'
+                          ? "Personne ne l'a dit récemment. Tu y es ?"
                           : 'Signalé ${ilYA(coin.affluenceLe!)}',
                       style: outfit(color: Couleurs.gris),
                     ),
@@ -455,7 +455,7 @@ class _CoinPageState extends State<CoinPage> {
                   child: FilledButton.icon(
                     onPressed: () => yAller(context, coin),
                     icon: const Icon(Icons.near_me_outlined),
-                    label: const Text('J’arrive'),
+                    label: const Text("J'arrive"),
                   ),
                 ),
                 Expanded(
@@ -551,7 +551,7 @@ class BulleAvis extends StatelessWidget {
   );
 }
 
-/// Pastille d’action façon sticker (couleur + label + légère rotation).
+/// Pastille d'action façon sticker (couleur + label + légère rotation).
 class _ActionCoin extends StatelessWidget {
   const _ActionCoin({
     required this.icone,

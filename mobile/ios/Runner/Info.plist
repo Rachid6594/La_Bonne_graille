@@ -12,7 +12,7 @@
 		<true/>
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Pour tracer l’itinéraire jusqu’au coin sur la carte.</string>
+	<string>Pour tracer l'itinéraire jusqu'au coin sur la carte.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Pour prendre ton plat en photo et le joindre à ton avis.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

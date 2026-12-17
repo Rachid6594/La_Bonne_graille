@@ -4,7 +4,7 @@ import 'api.dart';
 import 'client.dart';
 import 'reviews_api.dart';
 
-/// Toggle local + API. Retourne un message d’erreur éventuel.
+/// Toggle local + API. Retourne un message d'erreur éventuel.
 Future<String?> basculerFavoriApi(Api? api, Depot depot, String placeId) async {
   final etait = depot.estGarde(placeId);
   await depot.basculerGarde(placeId);
@@ -75,6 +75,8 @@ Future<void> synchroniserCompte(Api api, Depot depot) async {
     for (final ami in amis) {
       final da = ami.dernierAvis;
       if (da == null || !estUuid(da.id) || da.placeId.isEmpty) continue;
+      // Ce résumé n'a pas le commentaire : il ne remplace pas un avis déjà complet.
+      if (depot.connaitAvis(da.id)) continue;
       stubs.add(
         AvisServeur(
           avis: Avis(
@@ -83,7 +85,6 @@ Future<void> synchroniserCompte(Api api, Depot depot) async {
             auteurId: ami.userId,
             note: da.note,
             date: da.date,
-            texte: da.placeNom,
           ),
           auteurPseudo: ami.pseudo,
         ),
@@ -131,18 +132,17 @@ Future<void> synchroniserAvisLieux(
   ]..sort((a, b) => b.nbAvis.compareTo(a.nbAvis));
 
   final lots = candidats.take(maxLieux).toList();
-  final resultats = await Future.wait([
+  await Future.wait([
     for (final c in lots)
       () async {
         try {
-          return await api.reviews.listerPourLieu(c.id);
-        } catch (_) {
-          return <AvisServeur>[];
-        }
+          final liste = await api.reviews.listerPourLieu(c.id);
+          await depot.importerAvisLieu(
+            c.id,
+            _avisDe(liste),
+            pseudos: _pseudos(liste),
+          );
+        } catch (_) {}
       }(),
   ]);
-  final tous = <AvisServeur>[for (final r in resultats) ...r];
-  if (tous.isNotEmpty) {
-    await depot.fusionnerAvisServeur(_avisDe(tous), pseudos: _pseudos(tous));
-  }
 }

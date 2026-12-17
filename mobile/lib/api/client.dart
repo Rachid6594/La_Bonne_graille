@@ -36,7 +36,7 @@ class ApiClient {
   final SessionApi session;
   final http.Client _http;
 
-  /// Évite deux refresh parallèles (rotation JWT : l’ancien refresh est blacklisté).
+  /// Évite deux refresh parallèles (rotation JWT : l'ancien refresh est blacklisté).
   Future<bool>? _refreshEnCours;
 
   Uri _u(String path, [Map<String, String>? query]) {
@@ -225,11 +225,13 @@ class ApiClient {
         },
         body: jsonEncode({'refresh': refresh}),
       );
-      if (res.statusCode >= 400) {
+      if (res.statusCode == 400 || res.statusCode == 401 || res.statusCode == 403) {
         // Refresh invalide / déjà tourné → session morte.
         await session.deconnecter();
         return false;
       }
+      // 429, 502, 503... : serveur occupé ou en cours de mise à jour. On garde la session.
+      if (res.statusCode >= 400) return false;
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final access = data['access'] as String?;
       if (access == null) {

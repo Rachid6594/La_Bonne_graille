@@ -383,7 +383,7 @@ class _CompteServeurState extends State<_CompteServeur> {
               child: Text(
                 _inscription
                     ? 'Déjà un compte ? Se connecter'
-                    : 'Pas de compte ? S’inscrire',
+                    : "Pas de compte ? S'inscrire",
               ),
             ),
           ],

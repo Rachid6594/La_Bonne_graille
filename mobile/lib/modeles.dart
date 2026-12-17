@@ -43,7 +43,7 @@ class Univers {
 
   String compter(int n) => '$n $unite${n > 1 ? 's' : ''}';
 
-  /// Applique le thème de notation renvoyé par l’API catégorie.
+  /// Applique le thème de notation renvoyé par l'API catégorie.
   Univers avecTheme({
     String? unite,
     List<String>? criteres,
@@ -130,8 +130,8 @@ Univers universDe(String id) =>
     univers.firstWhere((u) => u.id == id, orElse: () => univers.first);
 
 enum Affluence {
-  calme('Tranquille', 'Pas d’attente'),
-  chaud('Ça chauffe', 'Un peu d’attente'),
+  calme('Tranquille', "Pas d'attente"),
+  chaud('Ça chauffe', "Un peu d'attente"),
   plein('Plein feu', 'Longue attente');
 
   const Affluence(this.nom, this.detail);
@@ -322,7 +322,7 @@ class Avis {
   final String id;
   final String coinId;
 
-  /// Identifiant du [Compte] qui a écrit l’avis.
+  /// Identifiant du [Compte] qui a écrit l'avis.
   final String auteurId;
   final int note;
   final DateTime date;
