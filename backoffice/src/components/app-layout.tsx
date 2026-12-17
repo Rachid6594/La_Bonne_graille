@@ -65,15 +65,15 @@ function NavItems({ dashboard }: { dashboard: Dashboard | undefined }) {
               render={<NavLink to={item.to} end={item.end} />}
               className={cn(
                 'relative h-10 gap-3 px-3 text-[0.92rem] text-sidebar-foreground',
-                'before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-mil before:opacity-0 before:transition-opacity',
-                'data-active:bg-sidebar-accent data-active:font-semibold data-active:before:opacity-100 data-active:[&_svg]:text-mil',
+                'before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary before:opacity-0 before:transition-opacity',
+                'data-active:bg-sidebar-accent data-active:font-bold data-active:before:opacity-100 data-active:[&_svg]:text-primary',
               )}
             >
               <item.icon />
               <span>{item.label}</span>
               {count > 0 && item.badgeLabel && (
                 <span
-                  className="ml-auto rounded-full bg-mil px-2 py-0.5 text-xs font-bold text-mil-foreground tabular-nums"
+                  className="ml-auto rounded-full border-2 border-foreground bg-mil px-2 py-0.5 text-xs font-extrabold text-mil-foreground tabular-nums"
                   aria-label={`${count} ${item.badgeLabel}`}
                 >
                   {count}
@@ -146,7 +146,7 @@ export function AppLayout() {
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className={cn('flex min-w-0 flex-col bg-background', isMap ? 'h-svh' : 'min-h-svh')}>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 md:hidden">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b-[3px] border-foreground bg-[#FFAAC4] px-3 md:hidden">
           <SidebarTrigger />
           <LogoMark className="size-7" />
           <Wordmark className="text-base" />

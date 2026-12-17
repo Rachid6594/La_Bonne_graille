@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'anim.dart';
+import 'api/api.dart';
+import 'api/sync.dart';
+import 'carte_cache.dart';
 import 'depot.dart';
 import 'ecrans/avis.dart';
 import 'ecrans/carte.dart';
@@ -10,36 +15,65 @@ import 'ecrans/fil.dart';
 import 'ecrans/potes.dart';
 import 'ecrans/profil.dart';
 import 'ecrans/surprise.dart';
-import 'modeles.dart';
 import 'natif.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await preparerCacheCarte();
   final depot = await Depot.ouvrir();
+  final api = await Api.ouvrir();
   depot.addListener(() => Natif.majWidget(depot));
-  runApp(GrailleApp(depot: depot));
+  runApp(GrailleApp(depot: depot, api: api));
   await Natif.majWidget(depot);
+  // Pack tuiles Ouaga en arrière-plan (ne bloque pas le démarrage).
+  unawaited(assurerPackOuaga());
+  // Sync lieux en arrière-plan (échoue silencieusement hors ligne).
+  try {
+    final coins = await api.places.lister();
+    await depot.importerLieuxServeur(coins);
+  } catch (_) {}
+  if (api.session.connecte &&
+      api.session.userUuid != null &&
+      api.session.pseudo != null) {
+    try {
+      await depot.alignerMoiApi(
+        uuid: api.session.userUuid!,
+        pseudo: api.session.pseudo!,
+      );
+      await synchroniserCompte(api, depot);
+      await synchroniserAvisLieux(api, depot);
+    } catch (_) {}
+  }
 }
 
 class GrailleApp extends StatelessWidget {
-  const GrailleApp({super.key, required this.depot, this.tuiles = true});
+  const GrailleApp({
+    super.key,
+    required this.depot,
+    this.api,
+    this.tuiles = true,
+  });
 
   final Depot depot;
+  final Api? api;
 
   /// Désactivé dans les tests, qui n'ont pas de réseau.
   final bool tuiles;
 
   @override
-  Widget build(BuildContext context) => Graille(
-    depot: depot,
-    child: MaterialApp(
+  Widget build(BuildContext context) {
+    Widget app = MaterialApp(
       title: 'Graille',
       debugShowCheckedModeBanner: false,
       theme: themeGraille(),
       home: Accueil(tuiles: tuiles),
-    ),
-  );
+    );
+    if (api != null) {
+      app = ApiScope(api: api!, child: app);
+    }
+    return Graille(depot: depot, child: app);
+  }
 }
 
 class Accueil extends StatefulWidget {
@@ -67,7 +101,7 @@ class _AccueilState extends State<Accueil> {
     if (cible == 'avis') {
       ouvrirAvis(context);
     } else if (cible == 'surprise') {
-      lancerSurprise(context, univers.first);
+      lancerSurprise(context);
     } else if (cible.startsWith('coin:')) {
       ouvrirCoin(context, cible.substring(5));
     }
@@ -80,6 +114,12 @@ class _AccueilState extends State<Accueil> {
 
   @override
   Widget build(BuildContext context) {
+    final depot = Graille.of(context);
+    if (depot.carteCibleId != null && _onglet != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _onglet = 0);
+      });
+    }
     final nuit = _onglet == 0;
     final actif = nuit ? Couleurs.citron : Couleurs.bleu;
     final repos = nuit ? Colors.white : Couleurs.encre;

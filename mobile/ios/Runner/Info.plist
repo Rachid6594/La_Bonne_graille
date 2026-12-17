@@ -6,6 +6,13 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pour tracer l’itinéraire jusqu’au coin sur la carte.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Pour prendre ton plat en photo et le joindre à ton avis.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

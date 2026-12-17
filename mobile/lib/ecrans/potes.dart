@@ -1,19 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../api/api.dart';
+import '../api/client.dart';
+import '../api/friends_api.dart';
 import '../depot.dart';
 import '../modeles.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'coin.dart';
+import 'discussion.dart';
 
-/// Le dernier avis de chaque pote. Les vrais comptes, la position et le vote
-/// demandent un serveur : ils viendront ensuite.
+/// Potes : local (avis des comptes de test) ou API si connecté.
 class PotesPage extends StatelessWidget {
   const PotesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final api = ApiScope.maybeOf(context);
+    if (api == null) return const _PotesLocal();
+    return ListenableBuilder(
+      listenable: api.session,
+      builder: (context, _) {
+        if (api.session.connecte) {
+          return _PotesServeur(api: api);
+        }
+        return const _PotesLocal();
+      },
+    );
+  }
+}
+
+class _PotesLocal extends StatelessWidget {
+  const _PotesLocal();
+
+  @override
+  Widget build(BuildContext context) {
     final depot = Graille.of(context);
+    final api = ApiScope.maybeOf(context);
     final derniers = <String, Avis>{};
     for (final a in depot.derniersAvis) {
       if (a.auteurId != depot.moi.id) {
@@ -41,7 +65,9 @@ class PotesPage extends StatelessWidget {
                       Text('On sort ce soir ?', style: sticker(17)),
                       const SizedBox(height: 5),
                       Text(
-                        'Bientôt : invite tes potes et votez pour le coin du soir.',
+                        api == null
+                            ? 'Connecte-toi dans Profil pour inviter tes potes.'
+                            : 'Connecte-toi pour synchroniser tes potes.',
                         style: outfit(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -98,6 +124,267 @@ class PotesPage extends StatelessWidget {
                 ),
               ),
         ],
+      ),
+    );
+  }
+}
+
+class _PotesServeur extends StatefulWidget {
+  const _PotesServeur({required this.api});
+
+  final Api api;
+
+  @override
+  State<_PotesServeur> createState() => _PotesServeurState();
+}
+
+class _PotesServeurState extends State<_PotesServeur> {
+  List<AmiResume>? _amis;
+  List<DemandeAmi>? _demandes;
+  String? _code;
+  String? _erreur;
+  bool _chargement = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
+    });
+    try {
+      final amis = await widget.api.friends.lister();
+      final demandes = await widget.api.friends.demandesRecues();
+      final code = await widget.api.friends.codeInvitation();
+      if (!mounted) return;
+      setState(() {
+        _amis = amis;
+        _demandes = demandes;
+        _code = code;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = e is ApiException ? e.message : 'Réseau indisponible';
+        _chargement = false;
+      });
+    }
+  }
+
+  Future<void> _inviter() async {
+    final ctrl = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Code d’invitation'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(
+            hintText: 'Code du pote',
+            border: OutlineInputBorder(),
+          ),
+          textCapitalization: TextCapitalization.characters,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Envoyer'),
+          ),
+        ],
+      ),
+    );
+    if (code == null || code.isEmpty || !mounted) return;
+    try {
+      await widget.api.friends.envoyerCode(code);
+      if (mounted) {
+        dire(context, 'Demande envoyée.');
+        await _charger();
+      }
+    } catch (e) {
+      if (mounted) {
+        dire(context, e is ApiException ? e.message : 'Échec');
+      }
+    }
+  }
+
+  Future<void> _repondre(String id, bool accepted) async {
+    try {
+      await widget.api.friends.repondre(id, accepted: accepted);
+      await _charger();
+    } catch (e) {
+      if (mounted) {
+        dire(context, e is ApiException ? e.message : 'Échec');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: RefreshIndicator(
+        onRefresh: _charger,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Potes', style: sticker(22))),
+                IconButton(
+                  tooltip: 'Inviter',
+                  onPressed: _inviter,
+                  icon: const Icon(Icons.person_add_alt_1_outlined),
+                ),
+              ],
+            ),
+            if (_code != null) ...[
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: _code!));
+                  dire(context, 'Code copié');
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Couleurs.brume,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Ton code : $_code',
+                          style: outfit(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const Icon(Icons.copy_outlined, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            if (_chargement)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_erreur != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  _erreur!,
+                  style: outfit(color: Colors.red.shade700),
+                ),
+              ),
+            if (_demandes != null && _demandes!.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text('Demandes', style: Theme.of(context).textTheme.titleLarge),
+              for (final d in _demandes!)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(d.fromPseudo),
+                  subtitle: const Text('Veut devenir pote'),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Refuser',
+                        onPressed: () => _repondre(d.id, false),
+                        icon: const Icon(Icons.close),
+                      ),
+                      IconButton(
+                        tooltip: 'Accepter',
+                        onPressed: () => _repondre(d.id, true),
+                        icon: const Icon(Icons.check),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            const SizedBox(height: 10),
+            if (_amis != null && _amis!.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text('Pas encore de potes. Partage ton code !'),
+              ),
+            for (final a in _amis ?? const <AmiResume>[])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => ouvrirDiscussion(
+                    context,
+                    userId: a.userId,
+                    pseudo: a.pseudo,
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 19,
+                        backgroundColor: Couleurs.brume,
+                        child: Text(
+                          a.pseudo.isNotEmpty ? a.pseudo[0].toUpperCase() : '?',
+                          style: outfit(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              a.pseudo,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              a.dernierAvis == null
+                                  ? 'Discuter'
+                                  : a.dernierAvis!.placeNom.isNotEmpty
+                                      ? 'A noté ${a.dernierAvis!.placeNom}, ${ilYA(a.dernierAvis!.date)}'
+                                      : 'Dernier avis ${ilYA(a.dernierAvis!.date)}',
+                              style: outfit(fontSize: 13, color: Couleurs.gris),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Message',
+                        onPressed: () => ouvrirDiscussion(
+                          context,
+                          userId: a.userId,
+                          pseudo: a.pseudo,
+                        ),
+                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                      ),
+                      if (a.dernierAvis != null &&
+                          a.dernierAvis!.placeId.isNotEmpty)
+                        FilledButton(
+                          onPressed: () =>
+                              ouvrirCoin(context, a.dernierAvis!.placeId),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(56, 36),
+                            backgroundColor: Couleurs.brume,
+                            foregroundColor: Couleurs.encre,
+                          ),
+                          child: const Text('Voir'),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

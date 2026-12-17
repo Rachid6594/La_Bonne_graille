@@ -15,14 +15,22 @@ from apps.accounts.repositories import UserRepository
 from apps.core.models import Place, Report
 from apps.core.services import CategoryService, PlaceService, ReportService, ReviewService
 
+VERDICTS = [
+    'À éviter',
+    'Bof, ça dépanne',
+    'Correct',
+    'Très bon',
+    'Le meilleur de la ville',
+]
+
 CATEGORIES = [
-    # nom, slug, icône (static/icons/categories/), couleur
-    ('Poulet braisé', 'poulet-braise', 'poulet', '#E76F51'),
-    ('Riz gras', 'riz-gras', 'riz', '#E9C46A'),
-    ('Tô', 'to', 'to', '#8D6E63'),
-    ('Garba', 'garba', 'poisson', '#2A9D8F'),
-    ('Brochettes', 'brochettes', 'brochette', '#C45C26'),
-    ('Maquis', 'maquis', 'boisson', '#264653'),
+    # nom, slug, icône, couleur, unité, critères
+    ('Poulet braisé', 'poulet-braise', 'poulet', '#E76F51', 'groin', ['Tendre', 'Cuisson', 'Piment', 'Prix']),
+    ('Riz gras', 'riz-gras', 'riz', '#E9C46A', 'louche', ['Riz', 'Sauce', 'Portion', 'Prix']),
+    ('Tô', 'to', 'to', '#8D6E63', 'calebasse', ['Tô', 'Sauce', 'Portion', 'Prix']),
+    ('Garba', 'garba', 'poisson', '#2A9D8F', 'thon', ['Thon', 'Attiéké', 'Piment', 'Prix']),
+    ('Brochettes', 'brochettes', 'brochette', '#C45C26', 'groin', ['Tendre', 'Cuisson', 'Assaisonnement', 'Prix']),
+    ('Maquis', 'maquis', 'boisson', '#264653', 'groin', ['Tendre', 'Cuisson', 'Piment', 'Prix']),
 ]
 
 DEMO_USERS = ['awa', 'issa', 'mariam']
@@ -62,8 +70,17 @@ class Command(BaseCommand):
         if categories.list_all().exists():
             raise CommandError('La base contient déjà des catégories : seed_demo est prévu pour une base vide.')
 
-        for order, (name, slug, icon, color) in enumerate(CATEGORIES):
-            categories.create(name=name, slug=slug, icon=icon, color=color, display_order=order)
+        for order, (name, slug, icon, color, unit, criteria) in enumerate(CATEGORIES):
+            categories.create(
+                name=name,
+                slug=slug,
+                icon=icon,
+                color=color,
+                display_order=order,
+                rating_unit=unit,
+                rating_criteria=criteria,
+                rating_verdicts=VERDICTS,
+            )
 
         users = UserRepository()
         authors = {pseudo: users.create_user(pseudo=pseudo, email=f'{pseudo}@demo.graillemap.invalid')

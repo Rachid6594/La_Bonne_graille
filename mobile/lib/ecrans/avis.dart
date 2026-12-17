@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../api/api.dart';
+import '../api/client.dart';
 import '../depot.dart';
 import '../modeles.dart';
 import '../theme.dart';
@@ -65,10 +67,9 @@ class _AvisPageState extends State<AvisPage> {
       backgroundColor: Colors.white,
       builder: (ctx) {
         final depot = Graille.of(ctx);
-        final coins = [
-          for (final u in univers)
-            if (u.actif) ...depot.coinsDe(u.id),
-        ];
+        // Tous les coins du cache (pas seulement l’univers « actif » / porc).
+        final coins = List<Coin>.of(depot.tousLesCoins)
+          ..sort((a, b) => a.nom.toLowerCase().compareTo(b.nom.toLowerCase()));
         return coins.isEmpty
             ? const Padding(
                 padding: EdgeInsets.fromLTRB(24, 0, 24, 40),
@@ -81,7 +82,12 @@ class _AvisPageState extends State<AvisPage> {
                     ListTile(
                       leading: Icon(c.sonUnivers.icone, size: 22),
                       title: Text(c.nom),
-                      subtitle: Text(c.quartier),
+                      subtitle: Text(
+                        [
+                          c.sonUnivers.nom,
+                          if (c.quartier.isNotEmpty) c.quartier,
+                        ].join(' · '),
+                      ),
                       onTap: () => Navigator.pop(ctx, c.id),
                     ),
                 ],
@@ -100,14 +106,58 @@ class _AvisPageState extends State<AvisPage> {
     final id = _coinId;
     if (id == null) return dire(context, 'Choisis d’abord le coin.');
     if (_note == 0) return dire(context, 'Donne une note avant de publier.');
-    setState(() => _envoi = true);
+
+    final api = ApiScope.lire(context);
+    final photoLocale = _photo == null ? null : base64Encode(_photo!);
+    String? idServeur;
+
+    if (estUuid(id)) {
+      if (api == null || !api.session.connecte) {
+        dire(context, 'Connecte-toi dans Profil pour publier un avis');
+        return;
+      }
+      setState(() => _envoi = true);
+      try {
+        final cree = await api.reviews.creer(
+          placeId: id,
+          note: _note,
+          commentaire: _texte.text,
+        );
+        idServeur = cree.id;
+        if (_photo != null) {
+          try {
+            await api.reviews.ajouterPhoto(
+              reviewId: cree.id,
+              octets: _photo!,
+            );
+          } catch (_) {
+            // L’avis est déjà en ligne ; la photo reste locale.
+          }
+        }
+      } on ApiException catch (e) {
+        if (!mounted) return;
+        setState(() => _envoi = false);
+        dire(context, e.message);
+        return;
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _envoi = false);
+        dire(context, 'L’avis n’a pas pu être envoyé. Réessaie.');
+        return;
+      }
+    } else {
+      setState(() => _envoi = true);
+    }
+
+    if (!mounted) return;
     try {
       final gain = await Graille.lire(context).publier(
         coinId: id,
         note: _note,
         texte: _texte.text,
         criteres: Map.of(_criteres),
-        photo: _photo == null ? null : base64Encode(_photo!),
+        photo: photoLocale,
+        id: idServeur,
       );
       if (!mounted) return;
       await feter(context, gain);

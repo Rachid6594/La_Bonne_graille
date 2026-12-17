@@ -4,7 +4,7 @@ import secrets
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.models import AuthIdentity, User
+from apps.accounts.models import AuthIdentity, FriendRequest, Friendship, User, generate_invitation_code
 from apps.core.repositories.base import BaseRepository
 
 PSEUDO_ALLOWED = re.compile(r'[^\w.-]')
@@ -71,3 +71,83 @@ class AuthIdentityRepository(BaseRepository[AuthIdentity]):
             .filter(provider=provider, provider_uid=provider_uid)
             .first()
         )
+
+
+class FriendRepository:
+    def get_by_invitation_code(self, code: str) -> User | None:
+        code = (code or '').strip().upper()
+        if not code:
+            return None
+        return User.objects.filter(invitation_code__iexact=code, is_active=True).first()
+
+    def are_friends(self, a: User, b: User) -> bool:
+        low, high = Friendship.ordered_pair(a, b)
+        return Friendship.objects.filter(user_low=low, user_high=high).exists()
+
+    def list_friends(self, user: User):
+        links = Friendship.objects.filter(Q(user_low=user) | Q(user_high=user)).select_related(
+            'user_low', 'user_high',
+        )
+        friends = []
+        for link in links:
+            friends.append(link.user_high if link.user_low_id == user.pk else link.user_low)
+        friends.sort(key=lambda u: u.pseudo.lower())
+        return friends
+
+    def pending_incoming(self, user: User):
+        return (
+            FriendRequest.objects.filter(to_user=user, status=FriendRequest.Status.PENDING)
+            .select_related('from_user')
+            .order_by('-created_at')
+        )
+
+    def get_pending(self, from_user: User, to_user: User) -> FriendRequest | None:
+        return FriendRequest.objects.filter(
+            from_user=from_user, to_user=to_user, status=FriendRequest.Status.PENDING,
+        ).first()
+
+    def create_request(self, from_user: User, to_user: User) -> FriendRequest:
+        return FriendRequest.objects.create(from_user=from_user, to_user=to_user)
+
+    def get_request_for_recipient(self, pk, recipient: User) -> FriendRequest | None:
+        return (
+            FriendRequest.objects.select_related('from_user', 'to_user')
+            .filter(pk=pk, to_user=recipient)
+            .first()
+        )
+
+    def accept(self, request: FriendRequest) -> Friendship:
+        low, high = Friendship.ordered_pair(request.from_user, request.to_user)
+        friendship, _ = Friendship.objects.get_or_create(user_low=low, user_high=high)
+        request.status = FriendRequest.Status.ACCEPTED
+        request.save(update_fields=['status', 'updated_at'])
+        FriendRequest.objects.filter(
+            from_user=request.to_user,
+            to_user=request.from_user,
+            status=FriendRequest.Status.PENDING,
+        ).update(status=FriendRequest.Status.REJECTED)
+        return friendship
+
+    def reject(self, request: FriendRequest) -> FriendRequest:
+        request.status = FriendRequest.Status.REJECTED
+        request.save(update_fields=['status', 'updated_at'])
+        return request
+
+    def remove_friendship(self, a: User, b: User) -> bool:
+        low, high = Friendship.ordered_pair(a, b)
+        deleted, _ = Friendship.objects.filter(user_low=low, user_high=high).delete()
+        if deleted:
+            FriendRequest.objects.filter(
+                Q(from_user=a, to_user=b) | Q(from_user=b, to_user=a),
+                status=FriendRequest.Status.PENDING,
+            ).delete()
+        return deleted > 0
+
+    def rotate_invitation_code(self, user: User) -> str:
+        used = set(User.objects.exclude(pk=user.pk).values_list('invitation_code', flat=True))
+        code = generate_invitation_code()
+        while code in used:
+            code = generate_invitation_code()
+        user.invitation_code = code
+        user.save(update_fields=['invitation_code'])
+        return code

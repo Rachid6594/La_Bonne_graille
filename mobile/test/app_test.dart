@@ -11,6 +11,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('la base fictive charge des coins pour la carte hors ligne', () async {
+    final d = await Depot.ouvrir();
+    expect(d.nbCoinsHorsLigne, greaterThanOrEqualTo(8));
+    expect(d.coinsDe('porc'), isNotEmpty);
+  });
+
+  test('sans coins enregistrés, on recharge la base hors ligne', () async {
+    SharedPreferences.setMockInitialValues({
+      'graille_v2': '{"comptes":[{"id":"moi","nom":"Moi"}],"coins":[],"avis":[],"moi":"moi"}',
+    });
+    final d = await Depot.ouvrir();
+    expect(d.nbCoinsHorsLigne, greaterThan(0));
+  });
+
   test(
     'un avis publié change la note, le passeport, et reste après relance',
     () async {
@@ -156,12 +170,8 @@ void main() {
     final avant = d.mesAvis.length;
     await tester.pumpWidget(GrailleApp(depot: d, tuiles: false));
     await tester.pumpAndSettle();
-    expect(find.text('Ça braise où, là ?'), findsOneWidget);
-
-    await tester.tap(find.text('Garba'));
-    await tester.pump();
-    expect(find.textContaining('arrive bientôt'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 3));
+    expect(find.text('Ça graille où, là ?'), findsOneWidget);
+    expect(find.text('Tout'), findsOneWidget);
 
     for (final o in ['Potes', 'Fil', 'Profil', 'Carte']) {
       await tester.tap(find.text(o).last);

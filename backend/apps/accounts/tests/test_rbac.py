@@ -31,6 +31,8 @@ class RbacMatrixTests(TestCase):
         self.assertNotIn(('place', 'delete'), perms)
         self.assertNotIn(('user', 'delete'), perms)
         self.assertIn(('report', 'create'), perms)
+        self.assertIn(('friend', 'create'), perms)
+        self.assertIn(('friend', 'read'), perms)
 
     def test_can_assign_and_revoke(self):
         clear_rbac_cache()

@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import PublicUserSerializer, absolute_media_url
 from apps.core.icons import DEFAULT_ICON, library_icon_url, library_keys
-from apps.core.models import Category, Offer, Place, Report, Review
+from apps.core.models import Category, MapSettings, Offer, Place, Report, Review
 
 
 def _request(serializer):
@@ -26,16 +26,42 @@ class CategorySerializer(serializers.ModelSerializer):
     icon_url = serializers.SerializerMethodField(help_text='Icône SVG en couleur à afficher pour la catégorie')
     image_url = serializers.SerializerMethodField()
     place_count = serializers.IntegerField(read_only=True, default=0, help_text='Lieux publiés')
+    rating_unit = serializers.CharField(help_text='Unité de note au singulier (groin, thon…)')
+    rating_criteria = serializers.ListField(
+        child=serializers.CharField(max_length=40),
+        help_text='Critères détaillés affichés dans l’appli',
+    )
+    rating_verdicts = serializers.ListField(
+        child=serializers.CharField(max_length=80),
+        help_text='Cinq verdicts, notes 1 à 5',
+    )
 
     class Meta:
         model = Category
-        fields = ['id', 'slug', 'name', 'icon', 'icon_url', 'color', 'image_url', 'place_count']
+        fields = [
+            'id', 'slug', 'name', 'icon', 'icon_url', 'color', 'image_url', 'place_count',
+            'rating_unit', 'rating_criteria', 'rating_verdicts',
+        ]
 
     def get_icon_url(self, category) -> str:
         return absolute_url(_request(self), category.icon_url)
 
     def get_image_url(self, category) -> str | None:
         return absolute_media_url(_request(self), category.image)
+
+    def validate_rating_criteria(self, value):
+        cleaned = [str(v).strip() for v in value if str(v).strip()]
+        if not cleaned:
+            raise serializers.ValidationError('Indique au moins un critère.')
+        if len(cleaned) > 8:
+            raise serializers.ValidationError('8 critères maximum.')
+        return cleaned
+
+    def validate_rating_verdicts(self, value):
+        cleaned = [str(v).strip() for v in value if str(v).strip()]
+        if len(cleaned) != 5:
+            raise serializers.ValidationError('Exactement 5 verdicts (notes 1 à 5).')
+        return cleaned
 
 
 class AdminCategorySerializer(CategorySerializer):
@@ -64,6 +90,19 @@ class IconLibrarySerializer(serializers.Serializer):
     url = serializers.CharField()
 
 
+class MapAppearanceSerializer(serializers.Serializer):
+    """Apparence carte (icône « moi » à la position GPS)."""
+
+    user_location_icon_url = serializers.SerializerMethodField()
+    has_custom_user_location_icon = serializers.SerializerMethodField()
+
+    def get_user_location_icon_url(self, settings: MapSettings) -> str:
+        return absolute_url(_request(self), settings.user_location_icon_url)
+
+    def get_has_custom_user_location_icon(self, settings: MapSettings) -> bool:
+        return bool(settings.user_location_icon)
+
+
 class CategoryLinkSerializer(serializers.Serializer):
     """Catégorie d'un lieu (via PlaceCategory)."""
 
@@ -71,6 +110,9 @@ class CategoryLinkSerializer(serializers.Serializer):
     name = serializers.CharField(source='category.name')
     icon_url = serializers.SerializerMethodField()
     color = serializers.CharField(source='category.color')
+    rating_unit = serializers.CharField(source='category.rating_unit')
+    rating_criteria = serializers.JSONField(source='category.rating_criteria')
+    rating_verdicts = serializers.JSONField(source='category.rating_verdicts')
     is_primary = serializers.BooleanField()
 
     def get_icon_url(self, link) -> str:
@@ -379,28 +421,40 @@ class AdminOfferStatusSerializer(BulkIdsSerializer):
     status = serializers.ChoiceField(Offer.Status.choices)
 
 
-def places_to_geojson(places) -> dict:
-    """FeatureCollection pour la carte. Attend un queryset de PlaceRepository.list_for_map()."""
+def places_to_geojson(places, *, include_status: bool = False) -> dict:
+    """FeatureCollection pour la carte. Attend un queryset list_for_map / list_for_admin_map."""
     features = []
     for place in places:
         links = list(place.category_links.all())
-        primary = next((link.category for link in links if link.is_primary), None)
+        primary = next((link.category for link in links if link.is_primary), links[0].category if links else None)
+        color = primary.color if primary else settings.MAP_DEFAULT_MARKER_COLOR
+        # En admin : les lieux non publiés se distinguent (orange = en attente).
+        if include_status and place.status == Place.Status.PENDING:
+            color = '#E67E22'
+        elif include_status and place.status != Place.Status.PUBLISHED:
+            color = '#7F8C8D'
+        label = place.name
+        if include_status and place.status != Place.Status.PUBLISHED:
+            label = f'{place.name} ({place.get_status_display()})'
+        props = {
+            'id': str(place.pk),
+            'slug': place.slug,
+            'name': label,
+            'url': place.get_absolute_url(),
+            'district': place.district,
+            'city': place.city,
+            'rating': _rounded(getattr(place, 'average_rating', None)),
+            'review_count': getattr(place, 'review_count', 0) or 0,
+            'categories': [link.category.slug for link in links],
+            'category_name': primary.name if primary else '',
+            'icon': primary.icon_url if primary else library_icon_url(DEFAULT_ICON),
+            'color': color,
+        }
+        if include_status:
+            props['status'] = place.status
         features.append({
             'type': 'Feature',
             'geometry': {'type': 'Point', 'coordinates': [float(place.longitude), float(place.latitude)]},
-            'properties': {
-                'id': str(place.pk),
-                'slug': place.slug,
-                'name': place.name,
-                'url': place.get_absolute_url(),
-                'district': place.district,
-                'city': place.city,
-                'rating': _rounded(place.average_rating),
-                'review_count': place.review_count,
-                'categories': [link.category.slug for link in links],
-                'category_name': primary.name if primary else '',
-                'icon': primary.icon_url if primary else library_icon_url(DEFAULT_ICON),
-                'color': primary.color if primary else settings.MAP_DEFAULT_MARKER_COLOR,
-            },
+            'properties': props,
         })
     return {'type': 'FeatureCollection', 'features': features}

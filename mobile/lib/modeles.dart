@@ -42,6 +42,30 @@ class Univers {
   String get plat => 'assets/images/plat_$id.svg';
 
   String compter(int n) => '$n $unite${n > 1 ? 's' : ''}';
+
+  /// Applique le thème de notation renvoyé par l’API catégorie.
+  Univers avecTheme({
+    String? unite,
+    List<String>? criteres,
+    List<String>? verdicts,
+    Color? couleur,
+    String? nom,
+  }) {
+    final v = verdicts;
+    return Univers(
+      id: id,
+      nom: (nom != null && nom.isNotEmpty) ? nom : this.nom,
+      titre: titre,
+      unite: (unite != null && unite.isNotEmpty) ? unite : this.unite,
+      icone: icone,
+      iconePleine: iconePleine,
+      couleur: couleur ?? this.couleur,
+      fondPlat: fondPlat,
+      criteres: (criteres != null && criteres.isNotEmpty) ? criteres : this.criteres,
+      verdicts: (v != null && v.length == 5) ? v : this.verdicts,
+      actif: actif,
+    );
+  }
 }
 
 const univers = [
@@ -134,6 +158,14 @@ class Coin {
     required this.nom,
     required this.quartier,
     required this.position,
+    this.categorieSlug,
+    this.categorieIconUrl,
+    this.categorieCouleur,
+    this.noteUnite,
+    this.noteCriteres,
+    this.noteVerdicts,
+    this.coverUrl,
+    this.nbAvis = 0,
     this.affluence,
     this.affluenceLe,
     this.exemple = false,
@@ -148,6 +180,18 @@ class Coin {
       (j['lat'] as num).toDouble(),
       (j['lng'] as num).toDouble(),
     ),
+    categorieSlug: j['categorie'] as String?,
+    categorieIconUrl: j['categorieIcon'] as String?,
+    categorieCouleur: j['categorieCouleur'] as String?,
+    noteUnite: j['noteUnite'] as String?,
+    noteCriteres: (j['noteCriteres'] as List?)
+        ?.map((e) => e.toString())
+        .toList(),
+    noteVerdicts: (j['noteVerdicts'] as List?)
+        ?.map((e) => e.toString())
+        .toList(),
+    coverUrl: j['coverUrl'] as String?,
+    nbAvis: (j['nbAvis'] as num?)?.toInt() ?? 0,
     affluence: j['affluence'] == null
         ? null
         : Affluence.values.byName(j['affluence'] as String),
@@ -162,11 +206,40 @@ class Coin {
   final String nom;
   final String quartier;
   final LatLng position;
+
+  /// Slug catégorie API (`/api/categories/`), si le coin vient du serveur.
+  final String? categorieSlug;
+  final String? categorieIconUrl;
+  final String? categorieCouleur;
+
+  /// Thème de notation (back) : unité, critères, verdicts.
+  final String? noteUnite;
+  final List<String>? noteCriteres;
+  final List<String>? noteVerdicts;
+
+  /// Couverture lieu (API), URL absolue.
+  final String? coverUrl;
+  final int nbAvis;
   final Affluence? affluence;
   final DateTime? affluenceLe;
   final bool exemple;
 
-  Univers get sonUnivers => universDe(universId);
+  Color? get _couleurCategorie {
+    final hex = categorieCouleur?.replaceFirst('#', '');
+    if (hex == null || hex.length < 6) return null;
+    final v = int.tryParse(hex.substring(0, 6), radix: 16);
+    if (v == null) return null;
+    return Color(0xFF000000 | v);
+  }
+
+  Univers get sonUnivers => universDe(universId).avecTheme(
+    unite: noteUnite,
+    criteres: noteCriteres,
+    verdicts: noteVerdicts,
+    couleur: _couleurCategorie,
+  );
+
+  Color get couleurPastille => _couleurCategorie ?? universDe(universId).couleur;
 
   /// L'affluence signalée, ignorée au bout de deux heures.
   Affluence? affluenceA(DateTime maintenant) {
@@ -183,6 +256,14 @@ class Coin {
     nom: nom,
     quartier: quartier,
     position: position,
+    categorieSlug: categorieSlug,
+    categorieIconUrl: categorieIconUrl,
+    categorieCouleur: categorieCouleur,
+    noteUnite: noteUnite,
+    noteCriteres: noteCriteres,
+    noteVerdicts: noteVerdicts,
+    coverUrl: coverUrl,
+    nbAvis: nbAvis,
     affluence: a,
     affluenceLe: le,
     exemple: exemple,
@@ -195,11 +276,23 @@ class Coin {
     'quartier': quartier,
     'lat': position.latitude,
     'lng': position.longitude,
+    'categorie': categorieSlug,
+    'categorieIcon': categorieIconUrl,
+    'categorieCouleur': categorieCouleur,
+    'noteUnite': noteUnite,
+    'noteCriteres': noteCriteres,
+    'noteVerdicts': noteVerdicts,
+    'coverUrl': coverUrl,
+    'nbAvis': nbAvis,
     'affluence': affluence?.name,
     'affluenceLe': affluenceLe?.toIso8601String(),
     'exemple': exemple,
   };
 }
+
+bool estUuid(String id) => RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+).hasMatch(id);
 
 class Avis {
   const Avis({

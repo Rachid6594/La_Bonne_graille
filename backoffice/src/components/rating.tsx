@@ -10,11 +10,11 @@ function Calebasse({ full }: { full: boolean }) {
       {full ? (
         <>
           <path d="M9.5 2.6c-1 1.1 1 1.9 0 3.2M14.5 2.6c-1 1.1 1 1.9 0 3.2" stroke="#c9b6a2" strokeWidth="1.4" strokeLinecap="round" fill="none" />
-          <path d="M4.6 11.5c.5-2.9 3.6-4.8 7.4-4.8s6.9 1.9 7.4 4.8z" fill="#FCA311" />
+          <path d="M4.6 11.5c.5-2.9 3.6-4.8 7.4-4.8s6.9 1.9 7.4 4.8z" fill="#FFD84A" />
           <circle cx="9.4" cy="9.6" r="1" fill="#14213D" />
           <circle cx="14.2" cy="9.1" r=".85" fill="#15803D" />
           <path d="M2.5 11.5h19c0 5-4.3 9-9.5 9s-9.5-4-9.5-9z" fill="#14213D" />
-          <path d="M5 14c1.8 1.1 4.3 1.7 7 1.7s5.2-.6 7-1.7" stroke="#FCA311" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+          <path d="M5 14c1.8 1.1 4.3 1.7 7 1.7s5.2-.6 7-1.7" stroke="#FF6A1F" strokeWidth="1.2" fill="none" strokeLinecap="round" />
         </>
       ) : (
         <>

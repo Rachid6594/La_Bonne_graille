@@ -9,10 +9,19 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import TokenError
 
+from apps.accounts.friend_service import FriendService
+from apps.accounts.message_service import MessageService
 from apps.accounts.models import AuthIdentity
 from apps.accounts.oidc import InvalidIdToken
 from apps.accounts.serializers import (
     AuthResponseSerializer,
+    ConversationSerializer,
+    DirectMessageCreateSerializer,
+    DirectMessageSerializer,
+    FriendRequestCreateSerializer,
+    FriendRequestRespondSerializer,
+    FriendRequestSerializer,
+    FriendSerializer,
     ImageUploadSerializer,
     LoginSerializer,
     MeSerializer,
@@ -22,7 +31,9 @@ from apps.accounts.serializers import (
     RefreshTokenSerializer,
     RegisterSerializer,
 )
+from apps.core.pagination import StandardPagination
 from apps.accounts.services import AccountService, AuthError, AuthService
+from apps.core.exceptions import DomainError
 
 
 def auth_response(request, user, created: bool | None = None, http_status=status.HTTP_200_OK) -> Response:
@@ -171,3 +182,165 @@ class AvatarAPIView(APIView):
     def delete(self, request):
         user = AccountService().remove_avatar(request.user)
         return Response(MeSerializer(user, context={'request': request}).data)
+
+
+class InvitationCodeRotateAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: MeSerializer}, tags=['compte'])
+    def post(self, request):
+        user = FriendService().rotate_invitation_code(request.user)
+        return Response(MeSerializer(user, context={'request': request}).data)
+
+
+class FriendListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: FriendSerializer(many=True)}, tags=['potes'])
+    def get(self, request):
+        rows = FriendService().list_friends_with_latest_review(request.user)
+        return Response(FriendSerializer(rows, many=True, context={'request': request}).data)
+
+
+class FriendDetailAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={204: None}, tags=['potes'])
+    def delete(self, request, user_id):
+        try:
+            FriendService().remove_friend(request.user, user_id)
+        except DomainError as exc:
+            raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class FriendRequestListCreateAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: FriendRequestSerializer(many=True)}, tags=['potes'])
+    def get(self, request):
+        rows = FriendService().list_incoming_requests(request.user)
+        return Response(
+            FriendRequestSerializer(
+                [{'id': r.id, 'from_user': r.from_user, 'status': r.status, 'created_at': r.created_at} for r in rows],
+                many=True,
+                context={'request': request},
+            ).data,
+        )
+
+    @extend_schema(
+        request=FriendRequestCreateSerializer,
+        responses={201: FriendRequestSerializer},
+        tags=['potes'],
+    )
+    def post(self, request):
+        writer = FriendRequestCreateSerializer(data=request.data)
+        writer.is_valid(raise_exception=True)
+        try:
+            friend_request = FriendService().send_request(
+                request.user, writer.validated_data['invitation_code'],
+            )
+        except DomainError as exc:
+            raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
+        return Response(
+            FriendRequestSerializer(
+                {
+                    'id': friend_request.id,
+                    'from_user': friend_request.from_user,
+                    'status': friend_request.status,
+                    'created_at': friend_request.created_at,
+                },
+                context={'request': request},
+            ).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class FriendRequestRespondAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=FriendRequestRespondSerializer,
+        responses={200: FriendRequestSerializer},
+        tags=['potes'],
+    )
+    def patch(self, request, pk):
+        writer = FriendRequestRespondSerializer(data=request.data)
+        writer.is_valid(raise_exception=True)
+        try:
+            friend_request = FriendService().respond(
+                request.user, pk, accepted=writer.validated_data['accepted'],
+            )
+        except DomainError as exc:
+            raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
+        return Response(
+            FriendRequestSerializer(
+                {
+                    'id': friend_request.id,
+                    'from_user': friend_request.from_user,
+                    'status': friend_request.status,
+                    'created_at': friend_request.created_at,
+                },
+                context={'request': request},
+            ).data,
+        )
+
+
+class ConversationListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: ConversationSerializer(many=True)}, tags=['messages'])
+    def get(self, request):
+        rows = MessageService().list_conversations(request.user)
+        return Response(ConversationSerializer(rows, many=True, context={'request': request}).data)
+
+
+class FriendMessageListCreateAPIView(APIView):
+    """Fil de discussion avec un pote. POST : texte et/ou lieu partagé."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_scope = 'messages'
+
+    @extend_schema(responses={200: DirectMessageSerializer(many=True)}, tags=['messages'])
+    def get(self, request, user_id):
+        service = MessageService()
+        try:
+            queryset = service.list_thread(request.user, user_id)
+            from apps.accounts.models import User
+
+            peer = User.objects.filter(pk=user_id).first()
+            if peer is not None:
+                service.mark_read(request.user, peer)
+        except DomainError as exc:
+            raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
+        paginator = StandardPagination()
+        page = paginator.paginate_queryset(queryset, request)
+        return paginator.get_paginated_response(
+            DirectMessageSerializer(page, many=True, context={'request': request}).data,
+        )
+
+    @extend_schema(
+        request=DirectMessageCreateSerializer,
+        responses={201: DirectMessageSerializer},
+        tags=['messages'],
+    )
+    def post(self, request, user_id):
+        writer = DirectMessageCreateSerializer(data=request.data)
+        writer.is_valid(raise_exception=True)
+        try:
+            message = MessageService().send(
+                sender=request.user,
+                recipient_id=user_id,
+                text=writer.validated_data.get('text', ''),
+                place_id=writer.validated_data.get('place'),
+            )
+        except DomainError as exc:
+            raise ValidationError({exc.field or 'detail': [exc.message]}) from exc
+        message = (
+            type(message).objects.select_related('sender', 'recipient', 'place')
+            .get(pk=message.pk)
+        )
+        return Response(
+            DirectMessageSerializer(message, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
+        )

@@ -191,6 +191,22 @@ Chaque avis porte `is_mine` pour afficher les boutons modifier et supprimer.
 
 Un seul signalement ouvert par personne et par cible ; on ne peut pas signaler son propre avis. Limite : 20 par heure.
 
+## Potes
+
+Correspondance mobile (`mobile/docs/API.md`) : `/potes` → `/api/friends/`, `codeInvitation` → `invitation_code`.
+
+| Méthode | Route | Contenu |
+|---|---|---|
+| GET | `/api/me/` | inclut `invitation_code` (à partager pour devenir potes) |
+| POST | `/api/me/invitation-code/rotate/` | régénère le code ; renvoie le profil |
+| GET | `/api/friends/` | mes potes : `user` + `dernier_avis` (`null` ou résumé id / place / note / date) |
+| DELETE | `/api/friends/<user_id>/` | retirer un pote (204) |
+| GET | `/api/friends/requests/` | demandes **reçues** en attente |
+| POST | `/api/friends/requests/` | `{ "invitation_code": "..." }` ; 201 |
+| PATCH | `/api/friends/requests/<id>/` | `{ "accepted": true\|false }` (destinataire seulement) |
+
+Règles : pas de demande à soi-même ; code inconnu → 400 ; déjà potes → 400 ; demande inverse en attente → acceptation automatique.
+
 ## Mes contenus
 
 | Route | Contenu |

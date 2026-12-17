@@ -18,6 +18,29 @@ urlpatterns = [
     path('api/me/', api.MeAPIView.as_view(), name='me'),
     path('api/me/password/', api.PasswordChangeAPIView.as_view(), name='me-password'),
     path('api/me/avatar/', api.AvatarAPIView.as_view(), name='me-avatar'),
+    path(
+        'api/me/invitation-code/rotate/',
+        api.InvitationCodeRotateAPIView.as_view(),
+        name='me-invitation-code-rotate',
+    ),
+    path('api/friends/', api.FriendListAPIView.as_view(), name='friend-list'),
+    path(
+        'api/friends/requests/',
+        api.FriendRequestListCreateAPIView.as_view(),
+        name='friend-request-list',
+    ),
+    path(
+        'api/friends/requests/<uuid:pk>/',
+        api.FriendRequestRespondAPIView.as_view(),
+        name='friend-request-respond',
+    ),
+    path(
+        'api/friends/<uuid:user_id>/messages/',
+        api.FriendMessageListCreateAPIView.as_view(),
+        name='friend-messages',
+    ),
+    path('api/friends/<uuid:user_id>/', api.FriendDetailAPIView.as_view(), name='friend-detail'),
+    path('api/conversations/', api.ConversationListAPIView.as_view(), name='conversation-list'),
     # Administration (backoffice)
     path('api/admin/auth/login/', admin_api.AdminLoginAPIView.as_view(), name='admin-login'),
     path('api/admin/auth/refresh/', admin_api.AdminTokenRefreshAPIView.as_view(), name='admin-token-refresh'),

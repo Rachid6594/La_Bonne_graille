@@ -19,6 +19,7 @@ from apps.accounts.serializers import ImageUploadSerializer
 from apps.core.pagination import OptionalPagination
 from apps.core.serializers import (
     CategorySerializer,
+    MapAppearanceSerializer,
     MyPlaceSerializer,
     MyReviewSerializer,
     OfferSerializer,
@@ -35,6 +36,7 @@ from apps.core.serializers import (
 from apps.core.services import (
     CategoryService,
     FavoriteService,
+    MapSettingsService,
     OfferService,
     PlaceService,
     ReportService,
@@ -118,6 +120,17 @@ class CategoryListAPIView(generics.ListAPIView):
 
     def get_queryset(self):
         return CategoryService().list_active()
+
+
+@extend_schema(tags=['lieux'])
+class MapAppearanceAPIView(APIView):
+    """Icône de position utilisateur et autres réglages d'apparence carte."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        settings = MapSettingsService().get()
+        return Response(MapAppearanceSerializer(settings, context={'request': request}).data)
 
 
 class PlaceGeoJSONAPIView(APIView):

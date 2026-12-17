@@ -59,6 +59,7 @@ type PlaceProps = {
   category_name: string
   icon: string
   color: string
+  status?: string
 }
 
 type PlacesGeoJSON = FeatureCollection<Point, PlaceProps>
@@ -246,8 +247,8 @@ export function MapPage() {
   })
 
   const { data: geojson, isLoading, isError } = useQuery({
-    queryKey: ['places-geojson'],
-    queryFn: () => api.get<PlacesGeoJSON>('/api/places/geojson/'),
+    queryKey: ['admin-places-geojson'],
+    queryFn: () => api.get<PlacesGeoJSON>('/api/admin/places/geojson/'),
   })
 
   useEffect(() => {
@@ -455,10 +456,22 @@ export function MapPage() {
           role="status"
           className="absolute inset-x-0 bottom-4 z-20 mx-auto flex w-fit flex-col items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm shadow-sm"
         >
-          <p className="text-muted-foreground">Aucun lieu publié pour le moment.</p>
+          <p className="text-muted-foreground">Aucun lieu pour le moment.</p>
           <Link to="/lieux" className={cn('text-sm font-medium text-mil underline-offset-4 hover:underline')}>
             Voir les lieux
           </Link>
+        </div>
+      )}
+
+      {ready && geojson && geojson.features.some((f) => f.properties.status === 'PENDING') && (
+        <div
+          role="status"
+          className="pointer-events-none absolute bottom-4 left-4 z-20 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-sm backdrop-blur"
+        >
+          <span className="inline-flex items-center gap-2">
+            <span className="size-2.5 rounded-full bg-[#E67E22]" aria-hidden />
+            Orange = en attente de validation
+          </span>
         </div>
       )}
     </div>

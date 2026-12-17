@@ -31,15 +31,66 @@ class Depot extends ChangeNotifier {
   Map<String, Set<String>> _vues = {};
   String _moiId = 'moi';
 
+  /// Coin à centrer sur la carte (« J’arrive »), consommé par [CartePage].
+  String? _carteCibleId;
+  String? get carteCibleId => _carteCibleId;
+
+  void allerSurCarte(String coinId) {
+    _carteCibleId = coinId;
+    notifyListeners();
+  }
+
+  String? prendreCibleCarte() {
+    final id = _carteCibleId;
+    _carteCibleId = null;
+    return id;
+  }
+
   static Future<Depot> ouvrir() async {
     final d = Depot._(await SharedPreferences.getInstance());
     final brut = d._prefs.getString(_cle);
     if (brut == null) {
       await d._chargerBaseFictive();
+      await d._enregistrer();
     } else {
       d._lire(jsonDecode(brut) as Map<String, dynamic>);
+      // Carte hors ligne : toujours au moins les coins d'exemple sur le téléphone.
+      if (d._coins.isEmpty) {
+        await d._chargerBaseFictive();
+        await d._enregistrer();
+      }
     }
     return d;
+  }
+
+  /// Nombre de coins gardés localement (carte utilisable sans réseau).
+  int get nbCoinsHorsLigne => _coins.length;
+
+  /// Importe les lieux API et les met en cache local (carte hors ligne).
+  /// Les coins d'exemple disparaissent dès que le serveur renvoie au moins un lieu.
+  Future<void> importerLieuxServeur(List<Coin> coins) async {
+    if (coins.isEmpty) return;
+    _coins = List.of(coins);
+    _avis.removeWhere((a) => a.exemple || coin(a.coinId) == null);
+    for (final g in _gardes.values) {
+      g.removeWhere((id) => coin(id) == null);
+    }
+    await _enregistrer();
+  }
+
+  /// Aligne le compte local « moi » sur le pseudo API.
+  Future<void> alignerMoiApi({required String uuid, required String pseudo}) async {
+    final existant = _comptes.where((c) => c.id == uuid).firstOrNull;
+    if (existant == null) {
+      _comptes = [Compte(id: uuid, nom: pseudo), ..._comptes.where((c) => c.id != _moiId)];
+    } else if (existant.nom != pseudo) {
+      _comptes = [
+        for (final c in _comptes)
+          if (c.id == uuid) Compte(id: uuid, nom: pseudo) else c,
+      ];
+    }
+    _moiId = uuid;
+    await _enregistrer();
   }
 
   void _lire(Map<String, dynamic> j) {
@@ -104,8 +155,20 @@ class Depot extends ChangeNotifier {
   bool get aDesExemples =>
       _coins.any((c) => c.exemple) || _avis.any((a) => a.exemple);
 
+  List<Coin> get tousLesCoins => List.unmodifiable(_coins);
+
   List<Coin> coinsDe(String universId) =>
       _coins.where((c) => c.universId == universId).toList();
+
+  /// Filtre par slug catégorie API ; [slug] vide = tous les lieux.
+  List<Coin> coinsDeCategorie(String? slug) {
+    if (slug == null || slug.isEmpty) return List.of(_coins);
+    final cle = slug.toLowerCase();
+    return [
+      for (final c in _coins)
+        if ((c.categorieSlug ?? '').toLowerCase() == cle) c,
+    ];
+  }
 
   Coin? coin(String id) => _coins.where((c) => c.id == id).firstOrNull;
 
@@ -194,6 +257,13 @@ class Depot extends ChangeNotifier {
   bool estGarde(String coinId) => _mesGardes.contains(coinId);
   List<Coin> get coinsGardes => _coins.where((c) => estGarde(c.id)).toList();
 
+  Future<void> definirGardes(Iterable<String> ids) async {
+    _mesGardes
+      ..clear()
+      ..addAll(ids);
+    await _enregistrer();
+  }
+
   /// Quartiers de l'univers, et ceux où j'ai déjà laissé un avis.
   ({Set<String> tous, Set<String> testes}) passeport(String universId) {
     final ids = mesAvis.map((a) => a.coinId).toSet();
@@ -217,17 +287,89 @@ class Depot extends ChangeNotifier {
     required String nom,
     required String quartier,
     required LatLng position,
+    String? id,
+    String? categorieSlug,
+    String? categorieIconUrl,
+    String? categorieCouleur,
+    String? noteUnite,
+    List<String>? noteCriteres,
+    List<String>? noteVerdicts,
+    String? coverUrl,
+    int nbAvis = 0,
   }) async {
     final c = Coin(
-      id: _nouvelId(),
+      id: id ?? _nouvelId(),
       universId: universId,
       nom: nom.trim(),
       quartier: quartier.trim(),
       position: position,
+      categorieSlug: categorieSlug,
+      categorieIconUrl: categorieIconUrl,
+      categorieCouleur: categorieCouleur,
+      noteUnite: noteUnite,
+      noteCriteres: noteCriteres,
+      noteVerdicts: noteVerdicts,
+      coverUrl: coverUrl,
+      nbAvis: nbAvis,
     );
-    _coins.add(c);
+    final i = _coins.indexWhere((x) => x.id == c.id);
+    if (i >= 0) {
+      _coins[i] = c;
+    } else {
+      _coins.add(c);
+    }
     await _enregistrer();
     return c;
+  }
+
+  /// Remplace les avis d’un lieu par ceux du serveur (et assure les comptes auteurs).
+  Future<void> importerAvisLieu(
+    String coinId,
+    List<Avis> avis, {
+    Map<String, String> pseudos = const {},
+  }) async {
+    for (final a in avis) {
+      await _assurerCompte(a.auteurId, pseudos[a.auteurId] ?? 'Anonyme');
+    }
+    _avis.removeWhere((a) => a.coinId == coinId);
+    _avis.addAll(avis);
+    await _enregistrer();
+  }
+
+  /// Fusionne des avis serveur sans effacer les avis purement locaux.
+  Future<void> fusionnerAvisServeur(
+    List<Avis> avis, {
+    Map<String, String> pseudos = const {},
+  }) async {
+    final parLieu = <String, List<Avis>>{};
+    for (final a in avis) {
+      if (a.coinId.isEmpty || !estUuid(a.id)) continue;
+      parLieu.putIfAbsent(a.coinId, () => []).add(a);
+    }
+    for (final e in parLieu.entries) {
+      for (final a in e.value) {
+        await _assurerCompte(a.auteurId, pseudos[a.auteurId] ?? 'Anonyme');
+      }
+      _avis.removeWhere((a) => a.coinId == e.key && estUuid(a.id));
+      final vus = <String>{};
+      for (final a in e.value) {
+        if (vus.add(a.id)) _avis.add(a);
+      }
+    }
+    await _enregistrer();
+  }
+
+  Future<void> _assurerCompte(String id, String nom) async {
+    if (id.isEmpty) return;
+    final existant = _comptes.where((c) => c.id == id).firstOrNull;
+    if (existant == null) {
+      _comptes = [..._comptes, Compte(id: id, nom: nom.isEmpty ? 'Anonyme' : nom)];
+    } else if (nom.isNotEmpty && existant.nom != nom) {
+      _comptes = [
+        for (final c in _comptes)
+          if (c.id == id) Compte(id: id, nom: nom) else c,
+      ];
+    }
   }
 
   /// Renvoie ce que cet avis a fait gagner.
@@ -237,9 +379,10 @@ class Depot extends ChangeNotifier {
     required String texte,
     required Map<String, int> criteres,
     String? photo,
+    String? id,
   }) async {
     final a = Avis(
-      id: _nouvelId(),
+      id: id ?? _nouvelId(),
       coinId: coinId,
       auteurId: _moiId,
       note: note,

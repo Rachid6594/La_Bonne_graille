@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'anim.dart';
+import 'depot.dart';
 import 'modeles.dart';
 import 'theme.dart';
 
@@ -26,17 +26,10 @@ void dire(BuildContext context, String message) => ScaffoldMessenger.of(context)
     SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
   );
 
-/// Ouvre l'itinéraire vers le coin dans l'app de cartes.
+/// Ouvre la carte et trace l’itinéraire jusqu’au coin (dans l’app).
 Future<void> yAller(BuildContext context, Coin c) async {
-  final uri = Uri.https('www.google.com', '/maps/dir/', {
-    'api': '1',
-    'destination': '${c.position.latitude},${c.position.longitude}',
-  });
-  var ok = false;
-  try {
-    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } catch (_) {}
-  if (!ok && context.mounted) dire(context, 'Impossible d’ouvrir la carte.');
+  Graille.lire(context).allerSurCarte(c.id);
+  Navigator.of(context).popUntil((route) => route.isFirst);
 }
 
 /// Étiquette penchée à bord blanc.
@@ -138,6 +131,15 @@ class Visuel extends StatelessWidget {
       ),
     );
     if (photo == null) return dessin;
+    if (photo!.startsWith('http://') || photo!.startsWith('https://')) {
+      return Image.network(
+        photo!,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, _, _) => dessin,
+      );
+    }
     return Image.memory(
       base64Decode(photo!),
       fit: BoxFit.cover,

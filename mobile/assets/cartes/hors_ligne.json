@@ -1,0 +1,14 @@
+{
+  "version": 8,
+  "name": "graille-hors-ligne",
+  "sources": {},
+  "layers": [
+    {
+      "id": "fond",
+      "type": "background",
+      "paint": {
+        "background-color": "#170A10"
+      }
+    }
+  ]
+}

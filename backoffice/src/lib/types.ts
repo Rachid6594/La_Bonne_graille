@@ -158,12 +158,20 @@ export interface AdminCategory {
   place_count: number
   display_order: number
   is_active: boolean
+  rating_unit: string
+  rating_criteria: string[]
+  rating_verdicts: string[]
 }
 
 export interface LibraryIcon {
   key: string
   label: string
   url: string
+}
+
+export interface MapAppearance {
+  user_location_icon_url: string
+  has_custom_user_location_icon: boolean
 }
 
 export interface AdminOffer {

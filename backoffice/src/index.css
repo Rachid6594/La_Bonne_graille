@@ -1,18 +1,18 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource/poppins/400.css";
-@import "@fontsource/poppins/500.css";
-@import "@fontsource/poppins/600.css";
-@import "@fontsource/poppins/700.css";
-@import "@fontsource/space-mono/700.css";
+@import "@fontsource/outfit/500.css";
+@import "@fontsource/outfit/600.css";
+@import "@fontsource/outfit/700.css";
+@import "@fontsource/outfit/800.css";
+@import "@fontsource/bagel-fat-one/400.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Poppins', sans-serif;
-    --font-sans: 'Poppins', sans-serif;
-    --font-mono: 'Space Mono', ui-monospace, monospace;
+    --font-heading: "Bagel Fat One", system-ui, sans-serif;
+    --font-sans: "Outfit", system-ui, sans-serif;
+    --font-mono: ui-monospace, monospace;
     --color-success: var(--success);
     --color-mil: var(--mil);
     --color-mil-foreground: var(--mil-foreground);
@@ -57,96 +57,98 @@
 }
 
 /*
- * Charte graphique (réf. Kiosko) :
- * Navy #14213D, accent orange #FCA311, surfaces blanches / #E5E5E5,
- * succès #15803D, erreur #BA1A1A. Direction visuelle : dashboard SaaS clair.
+ * Charte Graille (même que mobile + site public) :
+ * bleu #2436F5, rose #FFAAC4, citron #C8F52E, braise #FF6A1F,
+ * encre #1A0B12, brume #F3EEF1. --mil = citron (badges / accents).
  */
 :root {
-    --background: #f5f5f5;
-    --foreground: #14213d;
+    --background: #ffffff;
+    --foreground: #1a0b12;
     --card: #ffffff;
-    --card-foreground: #14213d;
+    --card-foreground: #1a0b12;
     --popover: #ffffff;
-    --popover-foreground: #14213d;
-    --primary: #14213d;
+    --popover-foreground: #1a0b12;
+    --primary: #2436f5;
     --primary-foreground: #ffffff;
-    --secondary: #e5e5e5;
-    --secondary-foreground: #14213d;
-    --muted: #e5e5e5;
-    --muted-foreground: #5c6578;
-    --accent: #fff4e0;
-    --accent-foreground: #14213d;
+    --secondary: #f3eef1;
+    --secondary-foreground: #1a0b12;
+    --muted: #f3eef1;
+    --muted-foreground: #6b5560;
+    --accent: #c9d0ff;
+    --accent-foreground: #1a0b12;
     --destructive: #ba1a1a;
     --success: #15803d;
-    --mil: #fca311;
-    --mil-foreground: #14213d;
-    --border: #e5e5e5;
-    --input: #e5e5e5;
-    --ring: #fca311;
-    --chart-1: #14213d;
-    --chart-2: #fca311;
-    --chart-3: #15803d;
-    --chart-4: #5c6578;
-    --chart-5: #e5e5e5;
-    --radius: 0.75rem;
-    --sidebar: #ffffff;
-    --sidebar-foreground: #14213d;
-    --sidebar-primary: #fca311;
-    --sidebar-primary-foreground: #14213d;
-    --sidebar-accent: #f5f5f5;
-    --sidebar-accent-foreground: #14213d;
-    --sidebar-border: #e5e5e5;
-    --sidebar-ring: #fca311;
+    --mil: #c8f52e;
+    --mil-foreground: #1a0b12;
+    --border: rgba(26, 11, 18, 0.12);
+    --input: #f3eef1;
+    --ring: #2436f5;
+    --chart-1: #2436f5;
+    --chart-2: #c8f52e;
+    --chart-3: #ff6a1f;
+    --chart-4: #ffaac4;
+    --chart-5: #6b5560;
+    --radius: 0.875rem;
+    --sidebar: #ffaac4;
+    --sidebar-foreground: #1a0b12;
+    --sidebar-primary: #2436f5;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: rgba(255, 255, 255, 0.45);
+    --sidebar-accent-foreground: #1a0b12;
+    --sidebar-border: rgba(26, 11, 18, 0.18);
+    --sidebar-ring: #2436f5;
 }
 
 .dark {
-    --background: #0f1524;
-    --foreground: #f5f5f5;
-    --card: #14213d;
-    --card-foreground: #f5f5f5;
-    --popover: #14213d;
-    --popover-foreground: #f5f5f5;
-    --primary: #fca311;
-    --primary-foreground: #14213d;
-    --secondary: #1e2a45;
-    --secondary-foreground: #f5f5f5;
-    --muted: #1e2a45;
-    --muted-foreground: #a8b0c0;
-    --accent: #1e2a45;
-    --accent-foreground: #fca311;
+    --background: #170a10;
+    --foreground: #f3eef1;
+    --card: #38222c;
+    --card-foreground: #f3eef1;
+    --popover: #38222c;
+    --popover-foreground: #f3eef1;
+    --primary: #c8f52e;
+    --primary-foreground: #1a0b12;
+    --secondary: #38222c;
+    --secondary-foreground: #f3eef1;
+    --muted: #38222c;
+    --muted-foreground: #c9b4bc;
+    --accent: #38222c;
+    --accent-foreground: #c8f52e;
     --destructive: #ffdad6;
     --success: #22c55e;
-    --mil: #fca311;
-    --mil-foreground: #14213d;
-    --border: #2a3654;
-    --input: #2a3654;
-    --ring: #fca311;
-    --chart-1: #fca311;
-    --chart-2: #ffffff;
-    --chart-3: #15803d;
-    --chart-4: #a8b0c0;
-    --chart-5: #1e2a45;
-    --sidebar: #14213d;
-    --sidebar-foreground: #f5f5f5;
-    --sidebar-primary: #fca311;
-    --sidebar-primary-foreground: #14213d;
-    --sidebar-accent: #1e2a45;
-    --sidebar-accent-foreground: #f5f5f5;
-    --sidebar-border: #2a3654;
-    --sidebar-ring: #fca311;
+    --mil: #c8f52e;
+    --mil-foreground: #1a0b12;
+    --border: rgba(243, 238, 241, 0.14);
+    --input: #38222c;
+    --ring: #c8f52e;
+    --chart-1: #c8f52e;
+    --chart-2: #2436f5;
+    --chart-3: #ff6a1f;
+    --chart-4: #ffaac4;
+    --chart-5: #c9b4bc;
+    --sidebar: #170a10;
+    --sidebar-foreground: #f3eef1;
+    --sidebar-primary: #c8f52e;
+    --sidebar-primary-foreground: #1a0b12;
+    --sidebar-accent: #38222c;
+    --sidebar-accent-foreground: #f3eef1;
+    --sidebar-border: rgba(243, 238, 241, 0.14);
+    --sidebar-ring: #c8f52e;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
-    @apply bg-background text-foreground;
-    }
+    @apply bg-background text-foreground font-sans font-medium antialiased;
+  }
   html {
     @apply font-sans;
-    }
-  h1, h2, h3 {
-    @apply font-heading;
-    }
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading font-normal tracking-normal;
+  }
 }

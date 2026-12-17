@@ -22,6 +22,7 @@ RESOURCES: tuple[tuple[str, str], ...] = (
     ('offer', 'Bons plans'),
     ('user', 'Utilisateurs'),
     ('favorite', 'Favoris'),
+    ('friend', 'Potes'),
 )
 ACTIONS: tuple[tuple[str, str], ...] = (
     ('create', 'Créer'),
@@ -46,6 +47,10 @@ DEFAULT_ROLE_PERMISSIONS: dict[str, frozenset[Perm]] = {
         ('favorite', 'read'),
         ('favorite', 'update'),
         ('favorite', 'delete'),
+        ('friend', 'create'),
+        ('friend', 'read'),
+        ('friend', 'update'),
+        ('friend', 'delete'),
         ('report', 'create'),
         ('user', 'read'),
         ('user', 'update'),
@@ -166,16 +171,20 @@ def sync_rbac_catalog(*, reset_assignments: bool = False) -> dict[str, int]:
         )
         if created:
             role_count += 1
+        wanted = DEFAULT_ROLE_PERMISSIONS.get(code, frozenset())
+        default_perms = [
+            all_perms[f'{resource}.{action}']
+            for resource, action in wanted
+            if f'{resource}.{action}' in all_perms
+        ]
         if created or reset_assignments:
-            wanted = DEFAULT_ROLE_PERMISSIONS.get(code, frozenset())
-            role.permissions.set([
-                all_perms[f'{resource}.{action}']
-                for resource, action in wanted
-                if f'{resource}.{action}' in all_perms
-            ])
-        elif code == 'SUPER_ADMIN':
-            # Un Super Admin reçoit toujours les nouvelles permissions du catalogue.
-            role.permissions.add(*all_perms.values())
+            role.permissions.set(default_perms)
+        else:
+            # Nouvelles permissions du catalogue (ex. friend.*) sans écraser les retraits manuels hors défaut.
+            if default_perms:
+                role.permissions.add(*default_perms)
+            if code == 'SUPER_ADMIN':
+                role.permissions.add(*all_perms.values())
 
     clear_rbac_cache()
     return {'permissions_created': perm_count, 'roles_created': role_count}

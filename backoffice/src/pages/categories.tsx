@@ -17,12 +17,33 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ApiError, api } from '@/lib/api'
 import { countLabel } from '@/lib/labels'
 import { useSelection } from '@/lib/selection'
-import type { AdminCategory, LibraryIcon } from '@/lib/types'
+import type { AdminCategory, LibraryIcon, MapAppearance } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-type Draft = Pick<AdminCategory, 'name' | 'slug' | 'icon' | 'color' | 'display_order' | 'is_active'>
+type Draft = Pick<
+  AdminCategory,
+  'name' | 'slug' | 'icon' | 'color' | 'display_order' | 'is_active' | 'rating_unit' | 'rating_criteria' | 'rating_verdicts'
+>
 
-const EMPTY: Draft = { name: '', slug: '', icon: 'plat', color: '#C45C26', display_order: 0, is_active: true }
+const DEFAULT_VERDICTS = [
+  'À éviter',
+  'Bof, ça dépanne',
+  'Correct',
+  'Très bon',
+  'Le meilleur de la ville',
+]
+
+const EMPTY: Draft = {
+  name: '',
+  slug: '',
+  icon: 'plat',
+  color: '#C45C26',
+  display_order: 0,
+  is_active: true,
+  rating_unit: 'étoile',
+  rating_criteria: ['Qualité', 'Service', 'Ambiance', 'Prix'],
+  rating_verdicts: [...DEFAULT_VERDICTS],
+}
 
 // Bibliothèque : fichiers SVG de backend/static/icons/categories/ (en ajouter un suffit à le proposer ici).
 function IconPicker({ value, color, onChange }: { value: string; color: string; onChange: (key: string) => void }) {
@@ -65,7 +86,26 @@ function slugify(value: string): string {
 
 function CategoryDialog({ category, open, onClose }: { category: AdminCategory | null; open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<Draft>(category ?? EMPTY)
+  const [draft, setDraft] = useState<Draft>(() =>
+    category
+      ? {
+          name: category.name,
+          slug: category.slug,
+          icon: category.icon,
+          color: category.color,
+          display_order: category.display_order,
+          is_active: category.is_active,
+          rating_unit: category.rating_unit || EMPTY.rating_unit,
+          rating_criteria: category.rating_criteria?.length
+            ? category.rating_criteria
+            : EMPTY.rating_criteria,
+          rating_verdicts:
+            category.rating_verdicts?.length === 5
+              ? category.rating_verdicts
+              : [...DEFAULT_VERDICTS],
+        }
+      : EMPTY,
+  )
   const [image, setImage] = useState<File | null>(null)
   const [iconFile, setIconFile] = useState<File | null>(null)
   const [removeIconFile, setRemoveIconFile] = useState(false)
@@ -181,6 +221,57 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
             <Label htmlFor="cat-image">Image de l'accueil {category?.image_url && '(remplace l\'actuelle)'}</Label>
             <Input id="cat-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
           </div>
+          <div className="sm:col-span-2 border-t pt-4">
+            <p className="mb-3 text-sm font-medium">Notation dans l’appli</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="cat-unit">Unité de note (singulier)</Label>
+                <Input
+                  id="cat-unit"
+                  required
+                  placeholder="groin, thon, mousse…"
+                  value={draft.rating_unit}
+                  onChange={(e) => set('rating_unit', e.target.value)}
+                />
+                {fieldError('rating_unit')}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="cat-criteria">Critères (séparés par des virgules)</Label>
+                <Input
+                  id="cat-criteria"
+                  required
+                  placeholder="Tendre, Cuisson, Piment, Prix"
+                  value={draft.rating_criteria.join(', ')}
+                  onChange={(e) =>
+                    set(
+                      'rating_criteria',
+                      e.target.value
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    )
+                  }
+                />
+                {fieldError('rating_criteria')}
+              </div>
+              {draft.rating_verdicts.map((verdict, index) => (
+                <div key={index} className="flex flex-col gap-1.5 sm:col-span-2">
+                  <Label htmlFor={`cat-verdict-${index}`}>Verdict note {index + 1}</Label>
+                  <Input
+                    id={`cat-verdict-${index}`}
+                    required
+                    value={verdict}
+                    onChange={(e) => {
+                      const next = [...draft.rating_verdicts]
+                      next[index] = e.target.value
+                      set('rating_verdicts', next)
+                    }}
+                  />
+                </div>
+              ))}
+              {fieldError('rating_verdicts')}
+            </div>
+          </div>
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -192,6 +283,83 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function UserLocationIconCard() {
+  const queryClient = useQueryClient()
+  const { data, isLoading } = useQuery({
+    queryKey: ['map-appearance'],
+    queryFn: () => api.get<MapAppearance>('/api/admin/map-appearance/'),
+  })
+
+  const upload = useMutation({
+    mutationFn: (file: File) =>
+      api.upload<MapAppearance>('/api/admin/map-appearance/user-location-icon/', file, 'icon_file'),
+    onSuccess: () => {
+      toast.success('Icône de position enregistrée.')
+      void queryClient.invalidateQueries({ queryKey: ['map-appearance'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+
+  const reset = useMutation({
+    mutationFn: () => api.delete('/api/admin/map-appearance/user-location-icon/'),
+    onSuccess: () => {
+      toast.success('Icône par défaut rétablie.')
+      void queryClient.invalidateQueries({ queryKey: ['map-appearance'] })
+    },
+    onError: (error) => toast.error(error.message),
+  })
+
+  return (
+    <div className="mb-6 rounded-xl border bg-card p-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex size-14 items-center justify-center overflow-hidden rounded-full bg-muted">
+          {isLoading || !data ? (
+            <span className="text-xs text-muted-foreground">…</span>
+          ) : (
+            <img src={data.user_location_icon_url} alt="" className="size-12 object-contain" />
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">Icône « moi » sur la carte</p>
+          <p className="text-sm text-muted-foreground">
+            Pastille de la position GPS dans l’appli. SVG ou PNG. Sans fichier envoyé, l’icône citron par défaut s’affiche.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label
+            className={cn(
+              'inline-flex h-9 cursor-pointer items-center justify-center rounded-md border bg-background px-4 text-sm font-medium shadow-xs',
+              upload.isPending && 'pointer-events-none opacity-50',
+            )}
+          >
+            {upload.isPending ? 'Envoi…' : 'Choisir un fichier'}
+            <input
+              type="file"
+              accept=".svg,.png,image/svg+xml,image/png"
+              className="sr-only"
+              disabled={upload.isPending}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) upload.mutate(file)
+              }}
+            />
+          </label>
+          {data?.has_custom_user_location_icon ? (
+            <Button
+              variant="ghost"
+              disabled={reset.isPending}
+              onClick={() => reset.mutate()}
+            >
+              Réinitialiser
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -264,6 +432,8 @@ export function CategoriesPage() {
           <PlusIcon /> Nouvelle catégorie
         </Button>
       </PageHeader>
+
+      <UserLocationIconCard />
 
       <Table>
         <TableHeader>

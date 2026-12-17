@@ -1,12 +1,22 @@
+import secrets
+import string
 import uuid
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
+from django.db.models import Q
 from django.db.models.functions import Lower
 
 
 def avatar_upload_to(instance, filename: str) -> str:
     return f'avatars/{uuid.uuid4().hex}.jpg'
+
+
+_INVITE_ALPHABET = ''.join(c for c in string.ascii_uppercase + string.digits if c not in 'O0IL1')
+
+
+def generate_invitation_code(length: int = 8) -> str:
+    return ''.join(secrets.choice(_INVITE_ALPHABET) for _ in range(length))
 
 
 class UserManager(BaseUserManager):
@@ -16,6 +26,7 @@ class UserManager(BaseUserManager):
         if not pseudo:
             raise ValueError('Le pseudo est obligatoire.')
         email = self.normalize_email(email) or None
+        extra_fields.setdefault('invitation_code', generate_invitation_code())
         user = self.model(pseudo=pseudo, email=email, **extra_fields)
         # Sans mot de passe (compte Google ou Apple), Django enregistre un mot de passe inutilisable.
         user.set_password(password)
@@ -45,6 +56,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Photo fournie par Google à l'inscription, utilisée tant qu'aucun avatar n'est envoyé.
     avatar_url = models.URLField('avatar externe', max_length=500, blank=True)
     role = models.CharField('rôle', max_length=20, choices=Role.choices, default=Role.USER)
+    invitation_code = models.CharField('code d’invitation', max_length=12, unique=True)
     notifications_enabled = models.BooleanField('notifications actives', default=True)
     is_active = models.BooleanField('actif', default=True)
     created_at = models.DateTimeField('créé le', auto_now_add=True)
@@ -137,3 +149,122 @@ class Role(models.Model):
 
     def __str__(self) -> str:
         return self.label
+
+
+class FriendRequest(models.Model):
+    """Demande de pote via code d'invitation."""
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'En attente'
+        ACCEPTED = 'ACCEPTED', 'Acceptée'
+        REJECTED = 'REJECTED', 'Refusée'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    from_user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='friend_requests_sent', verbose_name='de',
+    )
+    to_user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='friend_requests_received', verbose_name='à',
+    )
+    status = models.CharField(
+        'statut', max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True,
+    )
+    created_at = models.DateTimeField('créé le', auto_now_add=True)
+    updated_at = models.DateTimeField('modifié le', auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'demande de pote'
+        verbose_name_plural = 'demandes de potes'
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(from_user=models.F('to_user')),
+                name='friend_request_not_self',
+            ),
+            models.UniqueConstraint(
+                fields=['from_user', 'to_user'],
+                condition=Q(status='PENDING'),
+                name='unique_pending_friend_request',
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.from_user} → {self.to_user} ({self.status})'
+
+
+class Friendship(models.Model):
+    """Lien de pote symétrique : user_low / user_high triés par UUID."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user_low = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='friendships_as_low', verbose_name='utilisateur A',
+    )
+    user_high = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='friendships_as_high', verbose_name='utilisateur B',
+    )
+    created_at = models.DateTimeField('créé le', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'pote'
+        verbose_name_plural = 'potes'
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(user_low__lt=models.F('user_high')),
+                name='friendship_ordered_pair',
+            ),
+            models.UniqueConstraint(fields=['user_low', 'user_high'], name='unique_friendship'),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.user_low} ↔ {self.user_high}'
+
+    @staticmethod
+    def ordered_pair(a: User, b: User) -> tuple[User, User]:
+        return (a, b) if a.pk < b.pk else (b, a)
+
+
+class DirectMessage(models.Model):
+    """Message simple entre deux potes : texte et/ou lieu partagé."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    sender = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='messages_sent', verbose_name='expéditeur',
+    )
+    recipient = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='messages_received', verbose_name='destinataire',
+    )
+    # Stocké chiffré (prefix enc:v1:…) — voir apps.accounts.message_crypto.
+    text = models.TextField('texte', blank=True)
+    place = models.ForeignKey(
+        'core.Place',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='shared_in_messages',
+        verbose_name='lieu partagé',
+    )
+    created_at = models.DateTimeField('créé le', auto_now_add=True, db_index=True)
+    read_at = models.DateTimeField('lu le', null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'message'
+        verbose_name_plural = 'messages'
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(sender=models.F('recipient')),
+                name='direct_message_not_self',
+            ),
+            models.CheckConstraint(
+                condition=~Q(text='') | Q(place__isnull=False),
+                name='direct_message_text_or_place',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['sender', 'recipient', '-created_at']),
+            models.Index(fields=['recipient', 'sender', '-created_at']),
+        ]
+
+    def __str__(self) -> str:
+        return f'{self.sender} → {self.recipient}'

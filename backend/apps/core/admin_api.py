@@ -32,11 +32,14 @@ from apps.core.serializers import (
     BulkIdsSerializer,
     IconLibrarySerializer,
     IconUploadSerializer,
+    MapAppearanceSerializer,
     ReportResolveSerializer,
     absolute_url,
+    places_to_geojson,
 )
 from apps.core.services import (
-    CategoryService, OfferService, PlaceService, ReportService, ReviewService, StatsService,
+    CategoryService, MapSettingsService, OfferService, PlaceService, ReportService,
+    ReviewService, StatsService,
 )
 
 
@@ -75,6 +78,19 @@ class AdminPlaceListAPIView(generics.ListAPIView):
         return PlaceService().admin_search(
             status=params.get('status', ''), query=params.get('q', '').strip(), city=params.get('city', '').strip(),
         )
+
+
+class AdminPlaceGeoJSONAPIView(AdminResourceAPIView):
+    """Carte admin : tous les lieux, y compris non validés (PENDING, etc.)."""
+
+    required_permissions = {'GET': ('place', 'read')}
+
+    @extend_schema(tags=['admin'], responses={200: dict})
+    def get(self, request):
+        from apps.core.api import bbox_from
+
+        places = PlaceService().list_for_admin_map(bbox_from(request.query_params))
+        return Response(places_to_geojson(places, include_status=True))
 
 
 class AdminPlaceDetailAPIView(AdminResourceAPIView):
@@ -428,6 +444,44 @@ class AdminCategoryIconLibraryAPIView(AdminResourceAPIView):
     def get(self, request):
         icons = [{**icon, 'url': absolute_url(request, icon['url'])} for icon in library()]
         return Response(IconLibrarySerializer(icons, many=True).data)
+
+
+class AdminMapAppearanceAPIView(AdminResourceAPIView):
+    """Réglages d'apparence carte (icône position utilisateur)."""
+
+    required_permissions = {'GET': ('category', 'read')}
+
+    @extend_schema(tags=['admin'], responses={200: MapAppearanceSerializer})
+    def get(self, request):
+        settings = MapSettingsService().get()
+        return Response(MapAppearanceSerializer(settings, context={'request': request}).data)
+
+
+class AdminUserLocationIconAPIView(AdminResourceAPIView):
+    """Upload / suppression de l'icône « moi » sur la carte."""
+
+    parser_classes = [MultiPartParser, FormParser]
+    required_permissions = {
+        'POST': ('category', 'update'),
+        'DELETE': ('category', 'update'),
+    }
+
+    @extend_schema(tags=['admin'], request=IconUploadSerializer, responses={200: MapAppearanceSerializer})
+    def post(self, request):
+        serializer = IconUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            settings = MapSettingsService().set_user_location_icon(
+                serializer.validated_data['icon_file'],
+            )
+        except DjangoValidationError as exc:
+            raise ValidationError({'icon_file': exc.messages}) from exc
+        return Response(MapAppearanceSerializer(settings, context={'request': request}).data)
+
+    @extend_schema(tags=['admin'], responses={200: MapAppearanceSerializer})
+    def delete(self, request):
+        settings = MapSettingsService().remove_user_location_icon()
+        return Response(MapAppearanceSerializer(settings, context={'request': request}).data)
 
 
 # Bons plans

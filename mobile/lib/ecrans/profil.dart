@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../anim.dart';
+import '../api/api.dart';
+import '../api/client.dart';
+import '../api/sync.dart';
 import '../depot.dart';
 import '../modeles.dart';
 import '../theme.dart';
@@ -17,59 +20,29 @@ class ProfilPage extends StatelessWidget {
       context: context,
       builder: (_) => _DialogueNom(nom: depot.moi.nom),
     );
-    if (nom != null) await depot.renommer(nom);
-  }
-
-  Future<bool> _confirmer(
-    BuildContext context, {
-    required String titre,
-    required String detail,
-    required String action,
-  }) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(titre),
-          content: Text(detail),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(action),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  Future<void> _retirer(BuildContext context) async {
-    final depot = Graille.lire(context);
-    if (await _confirmer(
-      context,
-      titre: 'Retirer les exemples ?',
-      detail: 'Les coins et avis inventés disparaissent. Les tiens restent.',
-      action: 'Retirer',
-    )) {
-      await depot.retirerExemples();
+    if (nom == null || nom.trim().isEmpty) return;
+    if (!context.mounted) return;
+    final api = ApiScope.lire(context);
+    if (api != null && api.session.connecte) {
+      try {
+        await api.auth.majPseudo(nom.trim());
+        await depot.alignerMoiApi(
+          uuid: api.session.userUuid ?? depot.moi.id,
+          pseudo: api.session.pseudo ?? nom.trim(),
+        );
+        if (context.mounted) dire(context, 'Pseudo mis à jour');
+        return;
+      } on ApiException catch (e) {
+        if (context.mounted) dire(context, e.message);
+        return;
+      } catch (_) {
+        if (context.mounted) {
+          dire(context, 'Impossible de mettre à jour le pseudo');
+        }
+        return;
+      }
     }
-  }
-
-  Future<void> _remettre(BuildContext context) async {
-    final depot = Graille.lire(context);
-    if (await _confirmer(
-      context,
-      titre: 'Tout remettre à zéro ?',
-      detail:
-          'Les avis, photos et coins ajoutés sur ce téléphone sont effacés. '
-          'Les données de test du départ reviennent.',
-      action: 'Remettre à zéro',
-    )) {
-      await depot.remettreAZero();
-      if (context.mounted) dire(context, 'Données de départ remises.');
-    }
+    await depot.renommer(nom);
   }
 
   @override
@@ -143,6 +116,8 @@ class ProfilPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
+              const _CompteServeur(),
+              const SizedBox(height: 14),
               const CarteProgression(),
               const SizedBox(height: 16),
               Text('Ton passeport', style: texte.titleLarge),
@@ -167,92 +142,12 @@ class ProfilPage extends StatelessWidget {
                     onTap: () => ouvrirCoin(context, c.id),
                   ),
               ],
-              const SizedBox(height: 16),
-              const SurTonTelephone(),
-              const SizedBox(height: 16),
-              Text('Zone de test', style: texte.titleLarge),
-              const Text(
-                'Change de compte pour donner un avis à la place d’un pote. '
-                'Tout reste sur ce téléphone.',
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 10,
-                children: [
-                  for (final c in depot.comptes)
-                    _ChoixCompte(
-                      compte: c,
-                      choisi: c.id == depot.moi.id,
-                      onTap: () => depot.changerDeCompte(c.id),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => _remettre(context),
-                child: const Text('Remettre les données de départ'),
-              ),
-              if (depot.aDesExemples)
-                TextButton(
-                  onPressed: () => _retirer(context),
-                  child: const Text('Retirer les coins d’exemple'),
-                ),
             ],
           ),
         ),
       ],
     );
   }
-}
-
-class _ChoixCompte extends StatelessWidget {
-  const _ChoixCompte({
-    required this.compte,
-    required this.choisi,
-    required this.onTap,
-  });
-
-  final Compte compte;
-  final bool choisi;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: choisi,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        width: 56,
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: choisi ? Couleurs.bleu : Colors.transparent,
-                  width: 3,
-                ),
-              ),
-              child: Avatar(compte, taille: 36),
-            ),
-            Text(
-              compte.nom,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: outfit(
-                fontSize: 12,
-                fontWeight: choisi ? FontWeight.w800 : FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _Passeport extends StatelessWidget {
@@ -325,6 +220,175 @@ class _Passeport extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CompteServeur extends StatefulWidget {
+  const _CompteServeur();
+
+  @override
+  State<_CompteServeur> createState() => _CompteServeurState();
+}
+
+class _CompteServeurState extends State<_CompteServeur> {
+  final _email = TextEditingController();
+  final _mdp = TextEditingController();
+  final _pseudo = TextEditingController();
+  bool _inscription = false;
+  bool _busy = false;
+  String? _erreur;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _mdp.dispose();
+    _pseudo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _soumettre(Api api) async {
+    setState(() {
+      _busy = true;
+      _erreur = null;
+    });
+    try {
+      if (_inscription) {
+        await api.auth.register(
+          pseudo: _pseudo.text.trim(),
+          email: _email.text.trim(),
+          password: _mdp.text,
+        );
+      } else {
+        await api.auth.login(
+          email: _email.text.trim(),
+          password: _mdp.text,
+        );
+      }
+      if (!mounted) return;
+      final depot = Graille.lire(context);
+      if (api.session.userUuid != null && api.session.pseudo != null) {
+        await depot.alignerMoiApi(
+          uuid: api.session.userUuid!,
+          pseudo: api.session.pseudo!,
+        );
+      }
+      try {
+        final coins = await api.places.lister();
+        await depot.importerLieuxServeur(coins);
+      } catch (_) {}
+      try {
+        await synchroniserCompte(api, depot);
+        await synchroniserAvisLieux(api, depot);
+      } catch (_) {}
+      if (mounted) dire(context, 'Connecté.');
+    } catch (e) {
+      setState(() {
+        _erreur = e is ApiException ? e.message : 'Connexion impossible';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deconnecter(Api api) async {
+    await api.auth.logout();
+    if (mounted) dire(context, 'Déconnecté.');
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = ApiScope.maybeOf(context);
+    if (api == null) return const SizedBox.shrink();
+
+    return ListenableBuilder(
+      listenable: api.session,
+      builder: (context, _) {
+        final texte = Theme.of(context).textTheme;
+        if (api.session.connecte) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Compte Graille', style: texte.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                api.session.pseudo ?? '',
+                style: outfit(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+              Text(
+                api.session.email ?? '',
+                style: outfit(fontSize: 13, color: Couleurs.gris),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _busy ? null : () => _deconnecter(api),
+                child: const Text('Se déconnecter'),
+              ),
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Compte Graille', style: texte.titleLarge),
+            const Text('Connexion au serveur pour potes et lieux.'),
+            const SizedBox(height: 8),
+            if (_inscription)
+              TextField(
+                controller: _pseudo,
+                decoration: const InputDecoration(
+                  labelText: 'Pseudo',
+                  border: OutlineInputBorder(),
+                ),
+                textInputAction: TextInputAction.next,
+              ),
+            if (_inscription) const SizedBox(height: 8),
+            TextField(
+              controller: _email,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _mdp,
+              decoration: const InputDecoration(
+                labelText: 'Mot de passe',
+                border: OutlineInputBorder(),
+              ),
+              obscureText: true,
+              onSubmitted: (_) => _busy ? null : _soumettre(api),
+            ),
+            if (_erreur != null) ...[
+              const SizedBox(height: 8),
+              Text(_erreur!, style: outfit(color: Colors.red.shade700)),
+            ],
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _busy ? null : () => _soumettre(api),
+              child: Text(_inscription ? 'Créer un compte' : 'Se connecter'),
+            ),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                        _inscription = !_inscription;
+                        _erreur = null;
+                      }),
+              child: Text(
+                _inscription
+                    ? 'Déjà un compte ? Se connecter'
+                    : 'Pas de compte ? S’inscrire',
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

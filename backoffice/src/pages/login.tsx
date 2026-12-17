@@ -33,20 +33,20 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-svh grid-rows-[auto_1fr] md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:grid-rows-none">
-      <aside className="flex flex-col justify-between gap-8 bg-primary px-6 py-5 text-primary-foreground md:p-12">
+      <aside className="flex flex-col justify-between gap-8 border-b-[3px] border-foreground bg-[#FFAAC4] px-6 py-5 text-foreground md:border-r-[3px] md:border-b-0 md:p-12">
         <div className="flex items-center gap-3">
           <LogoMark className="size-11" />
-          <Wordmark className="text-2xl text-white" />
+          <Wordmark className="text-2xl" />
         </div>
         <div className="hidden max-w-sm md:block">
-          <p className="font-heading text-3xl leading-tight font-bold text-white md:text-4xl">Les lieux proposés passent par ici avant d'arriver sur la carte.</p>
-          <p className="mt-3 text-sm text-white/75">Espace de modération : lieux proposés, avis, signalements.</p>
+          <p className="font-heading text-3xl leading-tight md:text-4xl">Les lieux proposés passent par ici avant d'arriver sur la carte.</p>
+          <p className="mt-3 text-sm font-semibold text-muted-foreground">Espace de modération : lieux proposés, avis, signalements.</p>
         </div>
       </aside>
-      <main className="flex items-center justify-center p-6 md:p-12">
+      <main className="flex items-center justify-center bg-background p-6 md:p-12">
         <div className="w-full max-w-sm">
-          <h1 className="text-2xl font-bold tracking-tight">Connexion</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Réservée à l'équipe GrailleMap.</p>
+          <h1 className="text-3xl">Connexion</h1>
+          <p className="mt-1 text-sm font-semibold text-muted-foreground">Réservée à l'équipe GrailleMap.</p>
           <form className="mt-6 flex flex-col gap-4" onSubmit={submit}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">Email</Label>

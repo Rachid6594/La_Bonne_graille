@@ -45,6 +45,10 @@ if not SECRET_KEY:
         )
     SECRET_KEY = 'dev-only-insecure-key-never-use-in-production'
 
+# Clé dédiée aux messages (Fernet dérivé). Si vide → dérivée de SECRET_KEY.
+# En prod : fixe MESSAGES_ENCRYPTION_KEY et ne la change pas sans re-chiffrer.
+MESSAGES_ENCRYPTION_KEY = env('MESSAGES_ENCRYPTION_KEY')
+
 ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1' if DEBUG else '')
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 # Adresse de l'admin Django. En production, une adresse difficile à deviner (contrôle graillemap.W002) :
@@ -190,6 +194,7 @@ REST_FRAMEWORK = {
         'contributions': env('THROTTLE_CONTRIBUTIONS', '30/hour'),
         'uploads': env('THROTTLE_UPLOADS', '60/hour'),
         'reports': env('THROTTLE_REPORTS', '20/hour'),
+        'messages': env('THROTTLE_MESSAGES', '60/hour'),
     },
     'TEST_REQUEST_DEFAULT_FORMAT': 'json',
     # Nombre de proxys devant Django (1 avec Caddy) : sinon tous les visiteurs ont l'adresse du proxy
@@ -335,14 +340,15 @@ MAP_ORIGINS = sorted({
 CSP_POLICY = {
     'default-src': [CSP.SELF],
     'script-src': [CSP.SELF, CSP.NONCE, MAPLIBRE_CDN],
-    'style-src': [CSP.SELF, MAPLIBRE_CDN],
+    # Google Fonts (Outfit + Bagel Fat One, alignés sur l’app mobile).
+    'style-src': [CSP.SELF, MAPLIBRE_CDN, 'https://fonts.googleapis.com'],
     # Attributs style : couleur des catégories dans les templates, position des éléments de MapLibre.
     'style-src-attr': [CSP.UNSAFE_INLINE],
     'img-src': [CSP.SELF, 'data:', 'blob:', *MAP_ORIGINS],
     'connect-src': [CSP.SELF, *MAP_ORIGINS],
     # MapLibre 6 lance son worker depuis le même CDN que la bibliothèque.
     'worker-src': [CSP.SELF, 'blob:', MAPLIBRE_CDN],
-    'font-src': [CSP.SELF],
+    'font-src': [CSP.SELF, 'https://fonts.gstatic.com'],
     'object-src': [CSP.NONE],
     'base-uri': [CSP.SELF],
     'form-action': [CSP.SELF],

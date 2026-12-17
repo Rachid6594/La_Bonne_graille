@@ -7,6 +7,7 @@ from apps.core.forms import CategoryForm, ProcessedImageForm
 from apps.core.models import (
     Category,
     Favorite,
+    MapSettings,
     Offer,
     Place,
     PlaceCategory,
@@ -19,15 +20,43 @@ from apps.core.repositories import ReviewRepository
 from apps.core.services import ReportService, ReviewService
 
 
+@admin.register(MapSettings)
+class MapSettingsAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'icon_preview')
+
+    @admin.display(description='icône position')
+    def icon_preview(self, settings_obj):
+        return format_html(
+            '<img src="{}" alt="" width="36" height="36">',
+            settings_obj.user_location_icon_url,
+        )
+
+    def has_add_permission(self, request):
+        return not MapSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
     form = CategoryForm
-    list_display = ('icon_preview', 'name', 'slug', 'color', 'display_order', 'is_active')
+    list_display = ('icon_preview', 'name', 'slug', 'rating_unit', 'color', 'display_order', 'is_active')
     list_display_links = ('icon_preview', 'name')
     list_editable = ('display_order', 'is_active')
     list_filter = ('is_active',)
     search_fields = ('name', 'slug')
     prepopulated_fields = {'slug': ('name',)}
+    fieldsets = (
+        (None, {'fields': ('name', 'slug', 'color', 'icon', 'icon_file', 'image', 'display_order', 'is_active')}),
+        (
+            'Notation appli',
+            {
+                'fields': ('rating_unit', 'rating_criteria', 'rating_verdicts'),
+                'description': 'Unité (groin, thon…), critères détaillés et 5 verdicts affichés dans l’appli.',
+            },
+        ),
+    )
 
     @admin.display(description='icône')
     def icon_preview(self, category):

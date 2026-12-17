@@ -34,6 +34,9 @@ class PlaceService:
     def list_for_map(self, bbox=None):
         return self.repository.list_for_map(bbox)
 
+    def list_for_admin_map(self, bbox=None):
+        return self.repository.list_for_admin_map(bbox)
+
     def get_place(self, place_id: UUID | str) -> Place | None:
         return self.repository.get_published(place_id)
 

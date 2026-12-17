@@ -11,6 +11,7 @@ urlpatterns = [
     path('robots.txt', views.robots_txt, name='robots'),
     # API publique (appli mobile)
     path('api/categories/', api.CategoryListAPIView.as_view(), name='category-list'),
+    path('api/map-appearance/', api.MapAppearanceAPIView.as_view(), name='map-appearance'),
     path('api/places/', api.PlaceListCreateAPIView.as_view(), name='place-list'),
     path('api/places/geojson/', api.PlaceGeoJSONAPIView.as_view(), name='place-geojson'),
     path('api/places/<uuid:pk>/', api.PlaceDetailAPIView.as_view(), name='place-detail'),
@@ -36,6 +37,11 @@ urlpatterns = [
     # API d'administration (backoffice)
     path('api/admin/dashboard/', admin_api.AdminDashboardAPIView.as_view(), name='admin-dashboard'),
     path('api/admin/places/', admin_api.AdminPlaceListAPIView.as_view(), name='admin-place-list'),
+    path(
+        'api/admin/places/geojson/',
+        admin_api.AdminPlaceGeoJSONAPIView.as_view(),
+        name='admin-place-geojson',
+    ),
     path('api/admin/places/delete/', admin_api.AdminPlaceDeleteAPIView.as_view(), name='admin-place-delete'),
     path('api/admin/places/status/', admin_api.AdminPlaceStatusAPIView.as_view(), name='admin-place-status'),
     path('api/admin/places/<uuid:pk>/', admin_api.AdminPlaceDetailAPIView.as_view(), name='admin-place-detail'),
@@ -88,6 +94,16 @@ urlpatterns = [
         'api/admin/category-icons/',
         admin_api.AdminCategoryIconLibraryAPIView.as_view(),
         name='admin-category-icons',
+    ),
+    path(
+        'api/admin/map-appearance/',
+        admin_api.AdminMapAppearanceAPIView.as_view(),
+        name='admin-map-appearance',
+    ),
+    path(
+        'api/admin/map-appearance/user-location-icon/',
+        admin_api.AdminUserLocationIconAPIView.as_view(),
+        name='admin-user-location-icon',
     ),
     path('api/admin/offers/', admin_api.AdminOfferListAPIView.as_view(), name='admin-offer-list'),
     path('api/admin/offers/status/', admin_api.AdminOfferStatusAPIView.as_view(), name='admin-offer-status'),

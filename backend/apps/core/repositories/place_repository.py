@@ -120,6 +120,18 @@ class PlaceRepository(BaseRepository[Place]):
             queryset = queryset.filter(location__intersects=area)
         return queryset.prefetch_related(Prefetch('category_links', queryset=_category_links()))
 
+    def list_for_admin_map(self, bbox: tuple[float, float, float, float] | None = None):
+        """Tous les lieux (y compris PENDING / HIDDEN) pour la carte backoffice."""
+        queryset = self.model.objects.all()
+        if bbox is not None:
+            area = Polygon.from_bbox(bbox)
+            area.srid = 4326
+            queryset = queryset.filter(location__intersects=area)
+        queryset = self.with_stats(queryset)
+        return queryset.prefetch_related(
+            Prefetch('category_links', queryset=_category_links(active_only=False)),
+        )
+
     def list_created_by(self, user):
         return self.with_details(self.with_stats(self.model.objects.filter(created_by=user)))
 

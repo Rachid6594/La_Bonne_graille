@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../anim.dart';
@@ -8,23 +10,40 @@ import '../widgets.dart';
 import 'coin.dart';
 
 /// La roue « On mange où ? ».
-Future<void> lancerSurprise(BuildContext context, Univers univers) {
-  if (Graille.lire(context).coinsDe(univers.id).isEmpty) {
-    dire(context, 'Ajoute d’abord un coin sur la carte.');
+/// [parmi] = pool filtré (ex. catégorie carte) ; sinon tous les coins.
+/// [univers] ne sert qu’au thème couleur de la roue.
+Future<void> lancerSurprise(
+  BuildContext context, [
+  Univers? univers,
+  List<Coin>? parmi,
+]) {
+  final depot = Graille.lire(context);
+  var coins = parmi != null
+      ? List<Coin>.of(parmi)
+      : List<Coin>.of(depot.tousLesCoins);
+  if (coins.isEmpty) {
+    dire(
+      context,
+      parmi != null
+          ? 'Aucun coin dans ce filtre.'
+          : 'Ajoute d’abord un coin sur la carte.',
+    );
     return Future.value();
   }
+  final theme = univers ?? coins.first.sonUnivers;
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: Couleurs.nuit,
     isScrollControlled: true,
-    builder: (_) => _Roue(univers: univers),
+    builder: (_) => _Roue(univers: theme, coins: coins),
   );
 }
 
 class _Roue extends StatefulWidget {
-  const _Roue({required this.univers});
+  const _Roue({required this.univers, required this.coins});
 
   final Univers univers;
+  final List<Coin> coins;
 
   @override
   State<_Roue> createState() => _RoueState();
@@ -32,9 +51,7 @@ class _Roue extends StatefulWidget {
 
 class _RoueState extends State<_Roue> {
   final _roue = FixedExtentScrollController();
-  late final List<Coin> _coins = Graille.lire(
-    context,
-  ).coinsDe(widget.univers.id);
+  late final List<Coin> _coins = widget.coins;
   Coin? _gagnant;
   bool _tourne = false;
 
@@ -50,11 +67,21 @@ class _RoueState extends State<_Roue> {
     super.dispose();
   }
 
+  Coin? _tirer() {
+    if (_coins.isEmpty) return null;
+    final depot = Graille.lire(context);
+    final testes = depot.mesAvis.map((a) => a.coinId).toSet();
+    final sauf = _gagnant?.id;
+    final autres = [for (final c in _coins) if (c.id != sauf) c];
+    final pool = autres.isNotEmpty ? autres : _coins;
+    final neufs = [for (final c in pool) if (!testes.contains(c.id)) c];
+    final choix = neufs.isNotEmpty ? neufs : pool;
+    return choix[Random().nextInt(choix.length)];
+  }
+
   Future<void> _lancer() async {
     if (_tourne || !mounted) return;
-    final c = Graille.lire(
-      context,
-    ).coinSurprise(widget.univers.id, sauf: _gagnant?.id);
+    final c = _tirer();
     if (c == null) return;
     setState(() {
       _tourne = true;

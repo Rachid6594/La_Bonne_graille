@@ -16,6 +16,7 @@ export default defineConfig(({ command }) => ({
   // Outil interne chargé une fois par session : un seul fichier JS de 175 Ko compressé reste raisonnable.
   build: { chunkSizeWarningLimit: 600 },
   server: {
+    host: true,
     port: 5173,
     // changeOrigin à false : Django voit l'hôte localhost:5173 et ses adresses absolues (photos, icônes)
     // repassent par ce relais.

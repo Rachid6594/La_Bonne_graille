@@ -3,9 +3,9 @@
     "short_name": "Graille",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Les coins de porc, notés par tes potes.",
+    "background_color": "#170A10",
+    "theme_color": "#170A10",
+    "description": "Les bons coins à Ouaga, notés par tes potes.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

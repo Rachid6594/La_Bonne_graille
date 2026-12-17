@@ -61,10 +61,10 @@ class MeSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            'id', 'pseudo', 'email', 'avatar_url', 'role', 'notifications_enabled',
-            'providers', 'has_password', 'created_at',
+            'id', 'pseudo', 'email', 'avatar_url', 'role', 'invitation_code',
+            'notifications_enabled', 'providers', 'has_password', 'created_at',
         ]
-        read_only_fields = ['id', 'email', 'role', 'created_at']
+        read_only_fields = ['id', 'email', 'role', 'invitation_code', 'created_at']
 
     def get_avatar_url(self, user) -> str | None:
         return avatar_url_for(user, self.context.get('request'))
@@ -226,4 +226,71 @@ class AdminRolePermissionsWriteSerializer(serializers.Serializer):
         allow_empty=True,
         help_text='Liste complète des codes à garder, ex. place.read',
     )
+
+
+class FriendLatestReviewSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    place_id = serializers.UUIDField(source='place.id')
+    place_name = serializers.CharField(source='place.name')
+    rating = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+
+
+class FriendSerializer(serializers.Serializer):
+    user = PublicUserSerializer()
+    dernier_avis = FriendLatestReviewSerializer(allow_null=True)
+
+
+class FriendRequestSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    from_user = PublicUserSerializer()
+    status = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+
+class FriendRequestCreateSerializer(serializers.Serializer):
+    invitation_code = serializers.CharField(max_length=12)
+
+
+class FriendRequestRespondSerializer(serializers.Serializer):
+    accepted = serializers.BooleanField()
+
+
+class MessagePlaceSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    district = serializers.CharField()
+    city = serializers.CharField()
+
+
+class DirectMessageSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    sender = PublicUserSerializer()
+    recipient = PublicUserSerializer()
+    text = serializers.SerializerMethodField()
+    place = MessagePlaceSerializer(allow_null=True)
+    is_mine = serializers.SerializerMethodField()
+    created_at = serializers.DateTimeField()
+    read_at = serializers.DateTimeField(allow_null=True)
+
+    def get_text(self, msg) -> str:
+        from apps.accounts.message_crypto import decrypt_message_text
+
+        return decrypt_message_text(msg.text)
+
+    def get_is_mine(self, msg) -> bool:
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return bool(user and user.is_authenticated and msg.sender_id == user.pk)
+
+
+class DirectMessageCreateSerializer(serializers.Serializer):
+    text = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+    place = serializers.UUIDField(required=False)
+
+
+class ConversationSerializer(serializers.Serializer):
+    user = PublicUserSerializer()
+    last_message = DirectMessageSerializer(allow_null=True)
+    unread_count = serializers.IntegerField()
 

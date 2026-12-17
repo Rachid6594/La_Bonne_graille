@@ -42,6 +42,65 @@ def offer_image_upload_to(instance, filename: str) -> str:
     return f'offers/{uuid.uuid4().hex}.jpg'
 
 
+def user_location_icon_upload_to(instance, filename: str) -> str:
+    ext = (filename.rsplit('.', 1)[-1] if '.' in filename else 'png').lower()
+    if ext not in {'svg', 'png'}:
+        ext = 'png'
+    return f'map/user-location/{uuid.uuid4().hex}.{ext}'
+
+
+class MapSettings(models.Model):
+    """Réglages carte (singleton pk=1) : icône de la position utilisateur, etc."""
+
+    user_location_icon = models.FileField(
+        'icône position utilisateur',
+        upload_to=user_location_icon_upload_to,
+        blank=True,
+        validators=[FileExtensionValidator(['svg', 'png'])],
+        help_text='Pastille « moi » sur la carte (SVG ou PNG). Sinon l’icône par défaut.',
+    )
+
+    class Meta:
+        verbose_name = 'réglages carte'
+        verbose_name_plural = 'réglages carte'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        pass
+
+    @classmethod
+    def load(cls) -> 'MapSettings':
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    @property
+    def user_location_icon_url(self) -> str:
+        if self.user_location_icon:
+            return self.user_location_icon.url
+        from django.templatetags.static import static
+        return static('icons/map/moi.svg')
+
+    def __str__(self) -> str:
+        return 'Réglages carte'
+
+
+def _default_rating_criteria():
+    return ['Qualité', 'Service', 'Ambiance', 'Prix']
+
+
+def _default_rating_verdicts():
+    return [
+        'À éviter',
+        'Bof, ça dépanne',
+        'Correct',
+        'Très bon',
+        'Le meilleur de la ville',
+    ]
+
+
 class Category(UUIDModel):
     """Categorie. Le nombre de lieux est calculé, il n'est pas stocké."""
 
@@ -62,6 +121,25 @@ class Category(UUIDModel):
         validators=[RegexValidator(r'^#[0-9A-Fa-f]{6}$', 'Format attendu : #RRGGBB.')],
     )
     image = models.ImageField("image de l'accueil", upload_to=category_image_upload_to, blank=True)
+    # Thème de notation appli (unité « groin », critères détaillés, verdicts 1→5).
+    rating_unit = models.CharField(
+        'unité de note',
+        max_length=40,
+        default='étoile',
+        help_text='Singulier affiché dans l’appli : groin, thon, mousse, étoile…',
+    )
+    rating_criteria = models.JSONField(
+        'critères de note',
+        default=_default_rating_criteria,
+        blank=True,
+        help_text='Liste de libellés (ex. Tendre, Cuisson, Piment, Prix).',
+    )
+    rating_verdicts = models.JSONField(
+        'verdicts',
+        default=_default_rating_verdicts,
+        blank=True,
+        help_text='Cinq phrases, une par note de 1 à 5.',
+    )
     display_order = models.PositiveIntegerField("ordre d'affichage", default=0)
     is_active = models.BooleanField('active', default=True)
 
