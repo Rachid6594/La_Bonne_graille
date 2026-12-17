@@ -77,6 +77,16 @@ class ConversationResume {
   final int unreadCount;
 }
 
+/// Réunit deux listes de messages sans doublon, du plus ancien au plus récent.
+List<MessageDirect> fusionnerMessages(
+  List<MessageDirect> actuels,
+  List<MessageDirect> recus,
+) {
+  final parId = {for (final m in actuels) m.id: m, for (final m in recus) m.id: m};
+  return parId.values.toList()
+    ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+}
+
 class MessagesApi {
   MessagesApi(this._client);
 
@@ -90,17 +100,24 @@ class MessagesApi {
     ];
   }
 
-  Future<List<MessageDirect>> fil(String userId) async {
-    final liste = await _client.getList(
+  /// Une page du fil, du plus ancien au plus récent (page 1 = les derniers messages).
+  /// Ouvrir le fil passe aussi les messages reçus en lus.
+  Future<({List<MessageDirect> messages, bool plusAnciens})> fil(
+    String userId, {
+    int page = 1,
+    int parPage = 30,
+  }) async {
+    final r = await _client.getPage(
       '/api/friends/$userId/messages/',
+      page: page,
+      pageSize: parPage,
       auth: true,
     );
-    // API : du plus récent au plus ancien → on inverse pour le chat.
     final msgs = [
-      for (final e in liste)
+      for (final e in r.results)
         if (e is Map) MessageDirect.depuisJson(Map<String, dynamic>.from(e)),
     ];
-    return msgs.reversed.toList();
+    return (messages: fusionnerMessages(const [], msgs), plusAnciens: r.suite);
   }
 
   Future<MessageDirect> envoyer({

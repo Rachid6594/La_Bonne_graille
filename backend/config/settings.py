@@ -196,6 +196,7 @@ REST_FRAMEWORK = {
         'uploads': env('THROTTLE_UPLOADS', '60/hour'),
         'reports': env('THROTTLE_REPORTS', '20/hour'),
         'messages': env('THROTTLE_MESSAGES', '60/hour'),
+        'reactions': env('THROTTLE_REACTIONS', '120/hour'),  # « J'ai faim », « C'est comment, là ? »
     },
     'TEST_REQUEST_DEFAULT_FORMAT': 'json',
     # Nombre de proxys devant Django (1 avec Caddy) : sinon tous les visiteurs ont l'adresse du proxy
@@ -235,6 +236,7 @@ SPECTACULAR_SETTINGS = {
         'ReportStatusEnum': 'apps.core.models.Report.Status',
         'ReportReasonEnum': 'apps.core.models.Report.Reason',
         'OfferStatusEnum': 'apps.core.models.Offer.Status',
+        'CrowdLevelEnum': 'apps.core.models.CrowdReport.Level',
     },
 }
 
@@ -279,6 +281,8 @@ LOGGING = {
 
 # Règles métier GrailleMap
 MAX_REVIEWS_PER_PLACE = 3  # avis maximum d'un utilisateur sur un même lieu (masqués compris)
+MAX_REVIEW_CRITERIA = 8  # notes par critère dans un avis (autant que de critères dans une catégorie)
+CROWD_REPORT_HOURS = 2  # « C'est comment, là ? » : une affluence signalée ne compte que deux heures
 REVIEW_REPORTS_ALERT_THRESHOLD = 3  # à partir de ce nombre de signalements ouverts, l'avis est « très signalé »
 MAX_PHOTOS_PER_PLACE = 10
 MAX_PHOTOS_PER_REVIEW = 5

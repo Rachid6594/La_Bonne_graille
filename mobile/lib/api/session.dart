@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Jetons JWT et profil courant (persistés localement).
+/// Jetons JWT et profil courant, gardés sur le téléphone.
+/// Les jetons vont dans le coffre du système (Keystore Android, trousseau iOS),
+/// le reste dans les préférences.
 class SessionApi extends ChangeNotifier {
-  SessionApi._(this._prefs);
+  SessionApi._(this._prefs, this._coffre);
 
   static const _kAccess = 'api_access';
   static const _kRefresh = 'api_refresh';
@@ -12,6 +15,7 @@ class SessionApi extends ChangeNotifier {
   static const _kUserUuid = 'api_user_uuid';
 
   final SharedPreferences _prefs;
+  final FlutterSecureStorage _coffre;
 
   String? access;
   String? refresh;
@@ -21,15 +25,46 @@ class SessionApi extends ChangeNotifier {
 
   bool get connecte => access != null && access!.isNotEmpty;
 
-  static Future<SessionApi> ouvrir() async {
+  static Future<SessionApi> ouvrir({FlutterSecureStorage? coffre}) async {
     final prefs = await SharedPreferences.getInstance();
-    final s = SessionApi._(prefs);
-    s.access = prefs.getString(_kAccess);
-    s.refresh = prefs.getString(_kRefresh);
+    final s = SessionApi._(prefs, coffre ?? const FlutterSecureStorage());
+    try {
+      s.access = await s._coffre.read(key: _kAccess);
+      s.refresh = await s._coffre.read(key: _kRefresh);
+    } catch (_) {
+      // Coffre illisible (clé du système changée) : il faudra se reconnecter.
+    }
+    // Les versions d'avant gardaient les jetons en clair : on les déplace.
+    final ancienAccess = prefs.getString(_kAccess);
+    final ancienRefresh = prefs.getString(_kRefresh);
+    if (ancienAccess != null || ancienRefresh != null) {
+      s.access ??= ancienAccess;
+      s.refresh ??= ancienRefresh;
+      await s._ecrireJetons();
+      await prefs.remove(_kAccess);
+      await prefs.remove(_kRefresh);
+    }
     s.email = prefs.getString(_kEmail);
     s.pseudo = prefs.getString(_kPseudo);
     s.userUuid = prefs.getString(_kUserUuid);
     return s;
+  }
+
+  Future<void> _ecrireJetons() async {
+    try {
+      if (access == null) {
+        await _coffre.delete(key: _kAccess);
+      } else {
+        await _coffre.write(key: _kAccess, value: access);
+      }
+      if (refresh == null) {
+        await _coffre.delete(key: _kRefresh);
+      } else {
+        await _coffre.write(key: _kRefresh, value: refresh);
+      }
+    } catch (_) {
+      // Coffre indisponible : la session tient jusqu'à la fermeture de l'appli.
+    }
   }
 
   Future<void> enregistrer({
@@ -44,8 +79,7 @@ class SessionApi extends ChangeNotifier {
     this.email = email;
     this.pseudo = pseudo;
     this.userUuid = userUuid;
-    await _prefs.setString(_kAccess, accessToken);
-    await _prefs.setString(_kRefresh, refreshToken);
+    await _ecrireJetons();
     await _prefs.setString(_kEmail, email);
     await _prefs.setString(_kPseudo, pseudo);
     await _prefs.setString(_kUserUuid, userUuid);
@@ -55,8 +89,7 @@ class SessionApi extends ChangeNotifier {
   Future<void> majJetons(String accessToken, String refreshToken) async {
     access = accessToken;
     refresh = refreshToken;
-    await _prefs.setString(_kAccess, accessToken);
-    await _prefs.setString(_kRefresh, refreshToken);
+    await _ecrireJetons();
     notifyListeners();
   }
 
@@ -72,6 +105,7 @@ class SessionApi extends ChangeNotifier {
     email = null;
     pseudo = null;
     userUuid = null;
+    await _ecrireJetons();
     await _prefs.remove(_kAccess);
     await _prefs.remove(_kRefresh);
     await _prefs.remove(_kEmail);

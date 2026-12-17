@@ -1,8 +1,17 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Clé de signature du Play Store : android/key.properties, jamais dans git (voir mobile/README.md).
+val cleSignature = Properties().apply {
+    val fichier = rootProject.file("key.properties")
+    if (fichier.exists()) FileInputStream(fichier).use { load(it) }
 }
 
 android {
@@ -31,11 +40,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (cleSignature.getProperty("storeFile") != null) {
+            create("release") {
+                keyAlias = cleSignature.getProperty("keyAlias")
+                keyPassword = cleSignature.getProperty("keyPassword")
+                storeFile = file(cleSignature.getProperty("storeFile"))
+                storePassword = cleSignature.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sans android/key.properties : clé de debug de la machine. Bien pour tester,
+            // refusé par le Play Store, et un APK signé ailleurs ne peut pas le mettre à jour.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 }

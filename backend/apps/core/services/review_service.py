@@ -22,14 +22,14 @@ class ReviewService:
 
     # Lecture
 
-    def list_published_for_place(self, place):
-        return self.repository.list_published_for_place(place)
+    def list_published_for_place(self, place, viewer=None):
+        return self.repository.list_published_for_place(place, viewer)
 
     def list_by_author(self, author):
         return self.repository.list_by_author(author)
 
-    def get_published(self, review_id):
-        return self.repository.get_published(review_id)
+    def get_published(self, review_id, viewer=None):
+        return self.repository.get_published(review_id, viewer)
 
     def get_by_author(self, review_id, author):
         return self.repository.get_by_author(review_id, author)
@@ -41,17 +41,24 @@ class ReviewService:
     # Écriture
 
     @transaction.atomic
-    def create_review(self, *, author, place, rating: int, comment: str = '') -> Review:
+    def create_review(self, *, author, place, rating: int, comment: str = '', criteria: dict | None = None) -> Review:
         # Verrou sur l'auteur : deux envois simultanés ne peuvent pas dépasser la limite ensemble.
         self.repository.lock_author(author)
         # Les avis masqués comptent aussi, sinon un avis retiré pourrait être reposté sans fin.
         limit = settings.MAX_REVIEWS_PER_PLACE
         if self.repository.count_by_author_and_place(author, place) >= limit:
             raise ReviewLimitReached(f'Tu as déjà laissé {limit} avis sur ce lieu.')
-        return self.repository.create(author=author, place=place, rating=rating, comment=comment)
+        return self.repository.create(
+            author=author, place=place, rating=rating, comment=comment, criteria=criteria or {},
+        )
 
     def update_review(self, review: Review, **data) -> Review:
         return self.repository.update(review, **data)
+
+    def set_hungry(self, user, review: Review, hungry: bool) -> int:
+        """« J'ai faim » (ou plus faim) sur un avis. Renvoie le nouveau total."""
+        self.repository.set_hungry(user, review, hungry)
+        return self.repository.count_hungry(review)
 
     def delete_review(self, review: Review) -> None:
         self.repository.delete(review)

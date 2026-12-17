@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../api/api.dart';
 import '../api/client.dart';
 import '../api/messages_api.dart';
+import '../non_lus.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'coin.dart';
@@ -12,8 +15,9 @@ Future<void> ouvrirDiscussion(
   required String userId,
   required String pseudo,
   String? placeIdAPartager,
-}) {
-  return Navigator.push<void>(
+}) async {
+  final nonLus = NonLusScope.lire(context);
+  await Navigator.push<void>(
     context,
     MaterialPageRoute(
       builder: (_) => DiscussionPage(
@@ -23,6 +27,8 @@ Future<void> ouvrirDiscussion(
       ),
     ),
   );
+  // Le fil vient d'être lu : les compteurs baissent tout de suite.
+  await nonLus?.actualiser();
 }
 
 /// Choisit un pote puis ouvre la discussion (optionnellement avec un lieu).
@@ -114,6 +120,9 @@ class DiscussionPage extends StatefulWidget {
 }
 
 class _DiscussionPageState extends State<DiscussionPage> {
+  /// Les nouveaux messages arrivent tout seuls tant que la discussion est ouverte.
+  static const _rafraichissement = Duration(seconds: 8);
+
   final _texte = TextEditingController();
   final _scroll = ScrollController();
   List<MessageDirect> _msgs = [];
@@ -121,19 +130,70 @@ class _DiscussionPageState extends State<DiscussionPage> {
   bool _envoi = false;
   String? _erreur;
   String? _lieuEnAttente;
+  Timer? _minuteur;
+  int _pagesChargees = 1;
+  bool _plusAnciens = false;
+  bool _chargementAnciens = false;
 
   @override
   void initState() {
     super.initState();
     _lieuEnAttente = widget.placeIdAPartager;
     WidgetsBinding.instance.addPostFrameCallback((_) => _charger());
+    _minuteur = Timer.periodic(_rafraichissement, (_) => _rafraichir());
   }
 
   @override
   void dispose() {
+    _minuteur?.cancel();
     _texte.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  bool get _enBas =>
+      !_scroll.hasClients ||
+      _scroll.position.pixels >= _scroll.position.maxScrollExtent - 80;
+
+  /// Va chercher les derniers messages, sans toucher à ceux déjà affichés.
+  Future<void> _rafraichir() async {
+    final api = ApiScope.lire(context);
+    if (api == null || _chargement || _erreur != null) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    try {
+      final r = await api.messages.fil(widget.userId);
+      if (!mounted) return;
+      final avant = _msgs.length;
+      final suivreLeBas = _enBas;
+      final tous = fusionnerMessages(_msgs, r.messages);
+      if (tous.length == avant) return;
+      setState(() => _msgs = tous);
+      if (suivreLeBas) _scrollBas();
+    } catch (_) {
+      // Réseau coupé : on réessaie au prochain tour.
+    }
+  }
+
+  Future<void> _chargerAnciens() async {
+    final api = ApiScope.lire(context);
+    if (api == null || _chargementAnciens) return;
+    setState(() => _chargementAnciens = true);
+    try {
+      final r = await api.messages.fil(widget.userId, page: _pagesChargees + 1);
+      if (!mounted) return;
+      setState(() {
+        _msgs = fusionnerMessages(_msgs, r.messages);
+        _pagesChargees++;
+        _plusAnciens = r.plusAnciens;
+        _chargementAnciens = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _chargementAnciens = false);
+      dire(context, e is ApiException ? e.message : 'Impossible de charger la suite');
+    }
   }
 
   Future<void> _charger() async {
@@ -144,10 +204,12 @@ class _DiscussionPageState extends State<DiscussionPage> {
       _erreur = null;
     });
     try {
-      final liste = await api.messages.fil(widget.userId);
+      final r = await api.messages.fil(widget.userId);
       if (!mounted) return;
       setState(() {
-        _msgs = liste;
+        _msgs = r.messages;
+        _pagesChargees = 1;
+        _plusAnciens = r.plusAnciens;
         _chargement = false;
       });
       _scrollBas();
@@ -189,7 +251,7 @@ class _DiscussionPageState extends State<DiscussionPage> {
       );
       if (!mounted) return;
       setState(() {
-        _msgs = [..._msgs, msg];
+        _msgs = fusionnerMessages(_msgs, [msg]);
         _texte.clear();
         _lieuEnAttente = null;
         _envoi = false;
@@ -259,8 +321,25 @@ class _DiscussionPageState extends State<DiscussionPage> {
                         : ListView.builder(
                             controller: _scroll,
                             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                            itemCount: _msgs.length,
-                            itemBuilder: (_, i) => _Bulle(msg: _msgs[i]),
+                            itemCount: _msgs.length + (_plusAnciens ? 1 : 0),
+                            itemBuilder: (_, i) {
+                              if (_plusAnciens && i == 0) {
+                                return Center(
+                                  child: TextButton(
+                                    onPressed:
+                                        _chargementAnciens ? null : _chargerAnciens,
+                                    child: Text(
+                                      _chargementAnciens
+                                          ? 'Chargement…'
+                                          : 'Voir les messages plus anciens',
+                                    ),
+                                  ),
+                                );
+                              }
+                              return _Bulle(
+                                msg: _msgs[i - (_plusAnciens ? 1 : 0)],
+                              );
+                            },
                           ),
           ),
           SafeArea(

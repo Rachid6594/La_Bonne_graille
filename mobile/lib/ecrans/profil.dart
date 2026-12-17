@@ -274,8 +274,7 @@ class _CompteServeurState extends State<_CompteServeur> {
         );
       }
       try {
-        final coins = await api.places.lister();
-        await depot.importerLieuxServeur(coins);
+        await synchroniserLieux(api, depot);
       } catch (_) {}
       try {
         await synchroniserCompte(api, depot);
@@ -295,6 +294,118 @@ class _CompteServeurState extends State<_CompteServeur> {
     await api.auth.logout();
     if (mounted) dire(context, 'Déconnecté.');
     setState(() {});
+  }
+
+  Future<void> _motDePasseOublie(Api api) async {
+    final champ = TextEditingController(text: _email.text.trim());
+    final email = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mot de passe oublié'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              "Donne l'email de ton compte, on t'envoie un lien pour en choisir un nouveau.",
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: champ,
+              autofocus: true,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                border: OutlineInputBorder(),
+              ),
+              onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, champ.text.trim()),
+            child: const Text('Envoyer le lien'),
+          ),
+        ],
+      ),
+    );
+    champ.dispose();
+    if (email == null || !mounted) return;
+    if (!email.contains('@')) {
+      dire(context, "Cet email n'a pas l'air complet");
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await api.auth.motDePasseOublie(email);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Regarde tes emails'),
+          content: Text(
+            "Si un compte existe avec $email, le lien vient de partir. "
+            "Il peut arriver dans les spams, et il ne sert qu'une fois.",
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Compris'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        dire(context, e is ApiException ? e.message : 'Envoi impossible, réessaie');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _supprimerCompte(Api api) async {
+    final oui = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer ton compte ?'),
+        content: const Text(
+          'Tes avis, tes photos, tes favoris, tes potes et tes messages seront '
+          "effacés pour de bon. On ne pourra pas les récupérer.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Garder mon compte'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tout supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (oui != true || !mounted) return;
+    final depot = Graille.lire(context);
+    final uuid = api.session.userUuid;
+    setState(() => _busy = true);
+    try {
+      await api.auth.supprimerCompte();
+      if (uuid != null) await depot.oublierCompte(uuid);
+      if (mounted) dire(context, "Compte supprimé. Merci d'avoir graillé avec nous.");
+    } catch (e) {
+      if (mounted) {
+        dire(context, e is ApiException ? e.message : 'Suppression impossible, réessaie');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -324,6 +435,11 @@ class _CompteServeurState extends State<_CompteServeur> {
               OutlinedButton(
                 onPressed: _busy ? null : () => _deconnecter(api),
                 child: const Text('Se déconnecter'),
+              ),
+              TextButton(
+                onPressed: _busy ? null : () => _supprimerCompte(api),
+                style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+                child: const Text('Supprimer mon compte'),
               ),
             ],
           );
@@ -373,6 +489,11 @@ class _CompteServeurState extends State<_CompteServeur> {
               onPressed: _busy ? null : () => _soumettre(api),
               child: Text(_inscription ? 'Créer un compte' : 'Se connecter'),
             ),
+            if (!_inscription)
+              TextButton(
+                onPressed: _busy ? null : () => _motDePasseOublie(api),
+                child: const Text('Mot de passe oublié ?'),
+              ),
             TextButton(
               onPressed: _busy
                   ? null

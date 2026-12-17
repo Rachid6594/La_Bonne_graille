@@ -245,6 +245,26 @@ class _CoinPageState extends State<CoinPage> {
                                 coin.quartier,
                                 style: outfit(color: Couleurs.gris),
                               ),
+                              if (coin.enAttente) ...[
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Couleurs.citron.withValues(alpha: .4),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    'En attente de validation : toi seul le vois',
+                                    style: outfit(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -333,6 +353,7 @@ class _CoinPageState extends State<CoinPage> {
                           ),
                       ],
                     ),
+                    if (!coin.enAttente) ...[
                     const SizedBox(height: 16),
                     Text("C'est comment, là ?", style: texte.titleLarge),
                     const SizedBox(height: 4),
@@ -365,10 +386,21 @@ class _CoinPageState extends State<CoinPage> {
                               fontWeight: FontWeight.w700,
                               color: Couleurs.encre,
                             ),
-                            onSelected: (_) => depot.signaler(id, a),
+                            onSelected: (_) async {
+                              final erreur = await signalerAffluenceApi(
+                                ApiScope.lire(context),
+                                depot,
+                                id,
+                                a,
+                              );
+                              if (erreur != null && context.mounted) {
+                                dire(context, erreur);
+                              }
+                            },
                           ),
                       ],
                     ),
+                    ],
                     Builder(
                       builder: (_) {
                         final urls = <String>[

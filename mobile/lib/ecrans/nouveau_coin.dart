@@ -231,6 +231,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
             (cat.criteres.isNotEmpty ? cat.criteres : null),
         noteVerdicts: serveur.noteVerdicts ??
             (cat.verdicts.length == 5 ? cat.verdicts : null),
+        enAttente: true,
       );
       if (!mounted) return;
       await showDialog<void>(

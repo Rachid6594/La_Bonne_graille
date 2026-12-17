@@ -1,12 +1,15 @@
+from datetime import timedelta
 from uuid import UUID
 
+from django.conf import settings
 from django.contrib.gis.db.models.functions import Distance
 from django.contrib.gis.geos import Point, Polygon
 from django.contrib.gis.measure import D
 from django.db.models import Avg, Count, Exists, IntegerField, OuterRef, Prefetch, Q, Subquery, Value
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
-from apps.core.models import Favorite, Place, PlaceCategory, PlacePhoto, Report, Review
+from apps.core.models import CrowdReport, Favorite, Place, PlaceCategory, PlacePhoto, Report, Review
 
 from .base import BaseRepository
 
@@ -22,13 +25,17 @@ class PlaceRepository(BaseRepository[Place]):
         return Place
 
     def with_stats(self, queryset=None):
-        """Ajoute average_rating et review_count, calculés sur les avis publiés."""
+        """Ajoute average_rating et review_count (avis publiés) et la dernière affluence signalée."""
         queryset = self.model.objects.all() if queryset is None else queryset
         published = Q(reviews__status=Review.Status.PUBLISHED)
+        since = timezone.now() - timedelta(hours=settings.CROWD_REPORT_HOURS)
+        crowd = CrowdReport.objects.filter(place=OuterRef('pk'), created_at__gte=since).order_by('-created_at')
         # Django ignore Meta.ordering quand la requête agrège : on le remet explicitement.
         return queryset.annotate(
             average_rating=Avg('reviews__rating', filter=published),
             review_count=Count('reviews', filter=published),
+            crowd_level=Subquery(crowd.values('level')[:1]),
+            crowd_reported_at=Subquery(crowd.values('created_at')[:1]),
         ).order_by(*self.model._meta.ordering)
 
     def with_details(self, queryset, active_categories_only: bool = True):
@@ -163,6 +170,11 @@ class PlaceRepository(BaseRepository[Place]):
             PlaceCategory(place=place, category=category, is_primary=category.pk == primary.pk)
             for category in categories
         ])
+
+    def report_crowd(self, place, user, level: str) -> CrowdReport:
+        """Garde une seule affluence par personne et par lieu : la plus récente."""
+        CrowdReport.objects.filter(place=place, user=user).delete()
+        return CrowdReport.objects.create(place=place, user=user, level=level)
 
     def count_photos(self, place) -> int:
         return PlacePhoto.objects.filter(place=place).count()

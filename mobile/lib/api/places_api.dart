@@ -84,12 +84,29 @@ class PlacesApi {
       _client.delete('/api/places/$placeId/favorite/', auth: true);
 
   Future<List<Coin>> listerFavoris() async {
-    final liste = await _client.getList('/api/me/favorites/', auth: true);
+    final liste = await _client.getAllPages('/api/me/favorites/', auth: true);
     return [
       for (final e in liste)
         if (e is Map) lieuVersCoin(Map<String, dynamic>.from(e)),
     ];
   }
+
+  /// Lieux que j'ai proposés, avec leur statut (en attente, publié, rejeté...).
+  Future<List<Coin>> mesLieux() async {
+    final liste = await _client.getAllPages('/api/me/places/', auth: true);
+    return [
+      for (final e in liste)
+        if (e is Map) lieuVersCoin(Map<String, dynamic>.from(e)),
+    ];
+  }
+
+  /// « C'est comment, là ? » : l'affluence vue sur place.
+  Future<void> signalerAffluence(String placeId, Affluence affluence) =>
+      _client.postJson(
+        '/api/places/$placeId/crowd/',
+        {'level': affluenceVersApi[affluence]},
+        auth: true,
+      );
 
   /// Propose un lieu (PENDING jusqu'à validation admin). Auth obligatoire.
   Future<Coin> proposer({
@@ -171,6 +188,8 @@ class PlacesApi {
       }
     }
     final cover = j['cover_url']?.toString();
+    final affluence = affluenceDepuisApi[j['crowd_level']?.toString()];
+    final affluenceLe = DateTime.tryParse(j['crowd_reported_at']?.toString() ?? '');
     return Coin(
       id: j['id'].toString(),
       universId: universDepuisCategorie(slug, nomCat),
@@ -191,8 +210,21 @@ class PlacesApi {
       noteVerdicts: verdicts == null || verdicts.length != 5 ? null : verdicts,
       coverUrl: cover == null || cover.isEmpty ? null : normaliserUrlMedia(cover),
       nbAvis: (j['review_count'] as num?)?.toInt() ?? 0,
+      affluence: affluenceLe == null ? null : affluence,
+      affluenceLe: affluence == null ? null : affluenceLe?.toLocal(),
+      enAttente: j['status']?.toString() == 'PENDING',
     );
   }
+
+  static const affluenceVersApi = {
+    Affluence.calme: 'CALM',
+    Affluence.chaud: 'BUSY',
+    Affluence.plein: 'FULL',
+  };
+
+  static final affluenceDepuisApi = {
+    for (final e in affluenceVersApi.entries) e.value: e.key,
+  };
 
   /// Aligne les catégories API sur les 3 univers mobile (porc / garba / bière).
   static String universDepuisCategorie(String? slug, [String? name]) {

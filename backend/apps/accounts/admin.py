@@ -44,17 +44,18 @@ class FriendshipAdmin(admin.ModelAdmin):
 
 @admin.register(DirectMessage)
 class DirectMessageAdmin(admin.ModelAdmin):
-    list_display = ('sender', 'recipient', 'texte_lisible', 'place', 'created_at', 'read_at')
+    """Messages privés : l'admin voit qui écrit à qui, jamais ce qui est écrit (chiffré en base)."""
+
+    list_display = ('sender', 'recipient', 'place', 'created_at', 'read_at')
     search_fields = ('sender__pseudo', 'recipient__pseudo')
-    raw_id_fields = ('sender', 'recipient', 'place')
     list_filter = ('created_at',)
-    readonly_fields = ('texte_lisible',)
+    exclude = ('text',)
 
-    @admin.display(description='texte')
-    def texte_lisible(self, obj):
-        from apps.accounts.message_crypto import decrypt_message_text
+    def has_add_permission(self, request):
+        return False
 
-        return decrypt_message_text(obj.text)
+    def has_change_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Permission)

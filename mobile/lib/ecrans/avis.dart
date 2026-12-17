@@ -122,6 +122,7 @@ class _AvisPageState extends State<AvisPage> {
           placeId: id,
           note: _note,
           commentaire: _texte.text,
+          criteres: Map.of(_criteres),
         );
         idServeur = cree.id;
         if (_photo != null) {

@@ -66,9 +66,8 @@ class _FilPageState extends State<FilPage> {
       return;
     }
     try {
-      final coins = await api.places.lister();
+      await synchroniserLieux(api, Graille.lire(context));
       if (!mounted) return;
-      await Graille.of(context).importerLieuxServeur(coins);
       await _chargerOffres();
       await _syncAvis(api);
       if (mounted) dire(context, 'Fil à jour');
@@ -345,10 +344,7 @@ class _TuileBonPlan extends StatelessWidget {
       final api = ApiScope.lire(context);
       if (api != null) {
         try {
-          final coins = await api.places.lister();
-          if (context.mounted) {
-            await Graille.of(context).importerLieuxServeur(coins);
-          }
+          await synchroniserLieux(api, depot);
         } catch (_) {}
       }
     }
@@ -774,7 +770,11 @@ class _PublicationState extends State<_Publication>
     final depot = Graille.lire(context);
     grosChoc();
     _flamme.forward(from: 0);
-    if (!depot.aReagi(widget.avis.id)) depot.reagir(widget.avis.id);
+    if (!depot.aReagi(widget.avis.id)) {
+      basculerFaimApi(ApiScope.lire(context), depot, widget.avis.id).then((erreur) {
+        if (erreur != null && mounted) dire(context, erreur);
+      });
+    }
   }
 
   @override

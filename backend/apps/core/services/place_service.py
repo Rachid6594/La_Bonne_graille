@@ -53,6 +53,10 @@ class PlaceService:
     def list_favorites_of(self, user):
         return self.repository.list_favorites_of(user)
 
+    def report_crowd(self, place: Place, user, level: str):
+        """« C'est comment, là ? » : la dernière affluence signalée remplace la précédente de cette personne."""
+        return self.repository.report_crowd(place, user, level)
+
     def admin_search(self, **filters):
         return self.repository.admin_search(**filters)
 

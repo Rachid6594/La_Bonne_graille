@@ -13,16 +13,31 @@ class ReviewsApi {
     required String placeId,
     required int note,
     String commentaire = '',
+    Map<String, int> criteres = const {},
   }) async {
     final data = await _client.postJson(
       '/api/places/$placeId/reviews/',
       {
         'rating': note,
         if (commentaire.trim().isNotEmpty) 'comment': commentaire.trim(),
+        if (criteres.isNotEmpty) 'criteria': criteres,
       },
       auth: true,
     );
     return avisDepuisJson(data, placeId: placeId);
+  }
+
+  /// « J'ai faim » ([faim] vrai) ou plus faim. Renvoie le total et ma réaction.
+  Future<({int total, bool moi})> faim(String reviewId, {required bool faim}) async {
+    final chemin = '/api/reviews/$reviewId/hungry/';
+    final data = faim
+        ? await _client.put(chemin, auth: true)
+        : await _client.delete(chemin, auth: true);
+    final j = data is Map ? data : const {};
+    return (
+      total: (j['hungry_count'] as num?)?.toInt() ?? 0,
+      moi: j['i_am_hungry'] == true,
+    );
   }
 
   Future<void> ajouterPhoto({
@@ -44,7 +59,11 @@ class ReviewsApi {
       );
 
   Future<List<AvisServeur>> listerPourLieu(String placeId) async {
-    final liste = await _client.getList('/api/places/$placeId/reviews/');
+    // Connecté : le serveur dit aussi sur quels avis j'ai dit « J'ai faim ».
+    final liste = await _client.getAllPages(
+      '/api/places/$placeId/reviews/',
+      auth: true,
+    );
     return [
       for (final e in liste)
         if (e is Map)
@@ -53,7 +72,7 @@ class ReviewsApi {
   }
 
   Future<List<AvisServeur>> mesAvis() async {
-    final liste = await _client.getList('/api/me/reviews/', auth: true);
+    final liste = await _client.getAllPages('/api/me/reviews/', auth: true);
     return [
       for (final e in liste)
         if (e is Map) AvisServeur.depuisJson(Map<String, dynamic>.from(e)),
@@ -102,11 +121,23 @@ class AvisServeur {
         date: DateTime.tryParse(j['created_at']?.toString() ?? '') ??
             DateTime.now(),
         texte: j['comment'] as String? ?? '',
+        criteres: _criteres(j['criteria']),
         photo: photo,
+        nbFaim: (j['hungry_count'] as num?)?.toInt() ?? 0,
+        jaiFaim: j['i_am_hungry'] == true,
       ),
       auteurPseudo: pseudo,
     );
   }
+}
+
+Map<String, int> _criteres(Object? brut) {
+  if (brut is! Map) return const {};
+  return {
+    for (final e in brut.entries)
+      if (e.value is num && (e.value as num) >= 1 && (e.value as num) <= 5)
+        e.key.toString(): (e.value as num).toInt(),
+  };
 }
 
 /// Alias pour le POST qui renvoie le même JSON qu'un avis listé.

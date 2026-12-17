@@ -35,6 +35,73 @@ Map<String, String> _pseudos(List<AvisServeur> liste) => {
 
 List<Avis> _avisDe(List<AvisServeur> liste) => [for (final s in liste) s.avis];
 
+/// Lieux publiés, plus mes propositions en attente (sinon elles disparaîtraient
+/// de mon téléphone jusqu'à leur validation). Renvoie les lieux publiés.
+Future<List<Coin>> synchroniserLieux(Api api, Depot depot) async {
+  final coins = await api.places.lister();
+  var enAttente = depot.coinsEnAttente;
+  if (api.session.connecte) {
+    try {
+      enAttente = [
+        for (final c in await api.places.mesLieux())
+          if (c.enAttente) c,
+      ];
+    } catch (_) {
+      // Hors ligne ou serveur occupé : on garde celles qu'on connaît déjà.
+    }
+  }
+  await depot.importerLieuxServeur(coins, enAttente: enAttente);
+  return coins;
+}
+
+/// « J'ai faim » sur un avis. Retourne un message d'erreur éventuel.
+Future<String?> basculerFaimApi(Api? api, Depot depot, String avisId) async {
+  if (!estUuid(avisId)) {
+    await depot.reagir(avisId);
+    return null;
+  }
+  if (api == null || !api.session.connecte) {
+    return "Connecte-toi dans Profil pour dire que ça te donne faim";
+  }
+  final avant = (nb: depot.nbReactions(avisId), moi: depot.aReagi(avisId));
+  final faim = !avant.moi;
+  // Tout de suite à l'écran, corrigé par la réponse du serveur.
+  await depot.definirFaim(avisId, avant.nb + (faim ? 1 : -1), faim);
+  try {
+    final r = await api.reviews.faim(avisId, faim: faim);
+    await depot.definirFaim(avisId, r.total, r.moi);
+    return null;
+  } on ApiException catch (e) {
+    await depot.definirFaim(avisId, avant.nb, avant.moi);
+    return e.message;
+  } catch (_) {
+    await depot.definirFaim(avisId, avant.nb, avant.moi);
+    return 'Pas de réseau, réessaie plus tard';
+  }
+}
+
+/// « C'est comment, là ? » : affiché tout de suite, envoyé si le lieu est en ligne.
+Future<String?> signalerAffluenceApi(
+  Api? api,
+  Depot depot,
+  String coinId,
+  Affluence affluence,
+) async {
+  await depot.signaler(coinId, affluence);
+  if (!estUuid(coinId)) return null;
+  if (api == null || !api.session.connecte) {
+    return 'Connecte-toi dans Profil pour prévenir tout le monde';
+  }
+  try {
+    await api.places.signalerAffluence(coinId, affluence);
+    return null;
+  } on ApiException catch (e) {
+    return e.message;
+  } catch (_) {
+    return 'Pas de réseau : gardé sur ton téléphone';
+  }
+}
+
 /// Favoris + avis récents pour le Fil / démarrage.
 Future<void> synchroniserCompte(Api api, Depot depot) async {
   if (!api.session.connecte) return;

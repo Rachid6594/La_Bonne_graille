@@ -82,6 +82,7 @@ Pseudo : 3 à 30 caractères, lettres, chiffres, `.`, `_` et `-`, unique sans te
 | PATCH | `/api/places/<id>/` | créateur tant que `PENDING`, ou admin | modifier |
 | DELETE | `/api/places/<id>/` | créateur tant que `PENDING`, ou admin | supprimer |
 | PUT / DELETE | `/api/places/<id>/favorite/` | connecté | ajouter / retirer des favoris (204) |
+| POST | `/api/places/<id>/crowd/` | connecté | « C'est comment, là ? » : `level` = `CALM`, `BUSY` ou `FULL` (201) |
 
 Filtres de `GET /api/places/` (cumulables) :
 
@@ -105,9 +106,13 @@ Champs d'un lieu dans la liste :
   "price_level": 1, "price_label": "Petit prix", "average_rating": 4.5, "review_count": 12,
   "primary_category": {"slug": "garba", "name": "Garba", "icon_url": "https://graillemap.example/static/icons/categories/poisson.svg", "color": "#2A9D8F", "is_primary": true},
   "cover_url": "http://.../media/places/.../photo.jpg",
-  "distance_m": 230
+  "distance_m": 230,
+  "crowd_level": "BUSY", "crowd_reported_at": "2026-12-17T20:15:00Z"
 }
 ```
+
+`crowd_level` et `crowd_reported_at` : dernière affluence signalée sur place, `null` au bout de deux heures
+(`CROWD_REPORT_HOURS`). Chaque personne n'a qu'un signalement par lieu : le nouveau remplace l'ancien.
 
 Le détail ajoute : `address`, `phone`, `opening_hours`, `status`, `categories`, `photos`, `is_favorite`,
 `web_url` (page web partageable, seulement si publié), `can_edit`, `created_at`, `updated_at`.
@@ -173,11 +178,17 @@ Réponse : `{"id": "...", "image_url": "http://.../media/...", "order": 0}`. Lim
 | Méthode | Route | Accès | Rôle |
 |---|---|---|---|
 | GET | `/api/places/<id>/reviews/` | public | avis publiés du lieu (paginés) |
-| POST | `/api/places/<id>/reviews/` | connecté | `rating` (1 à 5), `comment` (2000 caractères au plus) |
+| POST | `/api/places/<id>/reviews/` | connecté | `rating` (1 à 5), `comment` (2000 caractères au plus), `criteria` (facultatif) |
 | GET / PATCH / DELETE | `/api/reviews/<id>/` | lecture publique, écriture par l'auteur | |
+| PUT / DELETE | `/api/reviews/<id>/hungry/` | connecté | « J'ai faim » / plus faim ; renvoie `{"hungry_count": 4, "i_am_hungry": true}` |
 
 Au plus **3 avis par personne et par lieu**, avis masqués compris (au-delà : 400 avec un message).
 Chaque avis porte `is_mine` pour afficher les boutons modifier et supprimer.
+
+`criteria` : une note de 1 à 5 par critère de la catégorie (`rating_criteria`), par exemple
+`{"Cuisson": 4, "Piment": 5}`, 8 critères au plus. Chaque avis renvoie aussi `hungry_count` (personnes à qui il a
+donné faim) et `i_am_hungry` (vrai si la personne connectée l'a dit). « J'ai faim » et l'affluence partagent
+une limite de 120 envois par heure.
 
 ## Signalements
 

@@ -19,6 +19,9 @@ from apps.accounts.serializers import ImageUploadSerializer
 from apps.core.pagination import OptionalPagination
 from apps.core.serializers import (
     CategorySerializer,
+    CrowdReportSerializer,
+    CrowdStatusSerializer,
+    HungrySerializer,
     MapAppearanceSerializer,
     MyPlaceSerializer,
     MyReviewSerializer,
@@ -262,6 +265,24 @@ class PlacePhotoDetailAPIView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class PlaceCrowdAPIView(WriteThrottleMixin, APIView):
+    """« C'est comment, là ? » : l'affluence vue sur place. Affichée pendant CROWD_REPORT_HOURS."""
+
+    permission_classes = [IsAuthenticated]
+    write_throttle_scope = 'reactions'
+
+    @extend_schema(tags=['lieux'], request=CrowdReportSerializer, responses={201: CrowdStatusSerializer})
+    def post(self, request, pk):
+        place = published_place_or_404(pk)
+        serializer = CrowdReportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        report = PlaceService().report_crowd(place, request.user, serializer.validated_data['level'])
+        return Response(
+            CrowdStatusSerializer({'crowd_level': report.level, 'crowd_reported_at': report.created_at}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
 class FavoriteAPIView(APIView):
     """PUT ajoute le lieu aux favoris, DELETE l'en retire. Les deux sont idempotents."""
 
@@ -297,7 +318,7 @@ class PlaceReviewListCreateAPIView(WriteThrottleMixin, generics.ListCreateAPIVie
     serializer_class = ReviewSerializer
 
     def get_queryset(self):
-        return ReviewService().list_published_for_place(published_place_or_404(self.kwargs['pk']))
+        return ReviewService().list_published_for_place(published_place_or_404(self.kwargs['pk']), self.request.user)
 
     def create(self, request, *args, **kwargs):
         place = published_place_or_404(kwargs['pk'])
@@ -320,7 +341,7 @@ class ReviewDetailAPIView(WriteThrottleMixin, APIView):
 
     @extend_schema(tags=['avis'], responses={200: ReviewSerializer})
     def get(self, request, pk):
-        review = ReviewService().get_published(pk)
+        review = ReviewService().get_published(pk, request.user)
         if review is None:
             raise NotFound('Avis introuvable.')
         return Response(ReviewSerializer(review, context={'request': request}).data)
@@ -337,6 +358,29 @@ class ReviewDetailAPIView(WriteThrottleMixin, APIView):
     def delete(self, request, pk):
         ReviewService().delete_review(self.get_own_review(pk))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ReviewHungryAPIView(WriteThrottleMixin, APIView):
+    """« J'ai faim » : PUT quand un avis donne envie d'y aller, DELETE pour le retirer. Idempotents."""
+
+    permission_classes = [IsAuthenticated]
+    write_throttle_scope = 'reactions'
+
+    def _set(self, request, pk, hungry: bool):
+        service = ReviewService()
+        review = service.get_published(pk)
+        if review is None:
+            raise NotFound('Avis introuvable.')
+        count = service.set_hungry(request.user, review, hungry)
+        return Response(HungrySerializer({'hungry_count': count, 'i_am_hungry': hungry}).data)
+
+    @extend_schema(tags=['avis'], request=None, responses={200: HungrySerializer})
+    def put(self, request, pk):
+        return self._set(request, pk, True)
+
+    @extend_schema(tags=['avis'], responses={200: HungrySerializer})
+    def delete(self, request, pk):
+        return self._set(request, pk, False)
 
 
 class ReviewPhotoListAPIView(APIView):

@@ -41,6 +41,17 @@ class AuthApi {
     await _session.deconnecter();
   }
 
+  /// Envoie un lien pour choisir un nouveau mot de passe. Le serveur répond pareil
+  /// que l'email existe ou non : on ne dit pas qui est inscrit.
+  Future<void> motDePasseOublie(String email) =>
+      _client.postJson('/api/auth/password-reset/', {'email': email.trim()});
+
+  /// Efface le compte sur le serveur, pour de bon (avis, photos, favoris, messages).
+  Future<void> supprimerCompte() async {
+    await _client.delete('/api/me/', auth: true);
+    await _session.deconnecter();
+  }
+
   Future<Map<String, dynamic>> moi() =>
       _client.getJson('/api/me/', auth: true);
 

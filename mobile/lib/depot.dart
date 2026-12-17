@@ -83,9 +83,18 @@ class Depot extends ChangeNotifier {
 
   /// Importe les lieux API et les met en cache local (carte hors ligne).
   /// Les coins d'exemple disparaissent dès que le serveur renvoie au moins un lieu.
-  Future<void> importerLieuxServeur(List<Coin> coins) async {
-    if (coins.isEmpty) return;
-    _coins = List.of(coins);
+  /// [enAttente] : mes propositions pas encore validées, que je suis seul à voir.
+  Future<void> importerLieuxServeur(
+    List<Coin> coins, {
+    List<Coin> enAttente = const [],
+  }) async {
+    if (coins.isEmpty && enAttente.isEmpty) return;
+    final publies = {for (final c in coins) c.id};
+    _coins = [
+      ...coins,
+      for (final c in enAttente)
+        if (!publies.contains(c.id)) c,
+    ];
     _avis.removeWhere((a) => a.exemple || coin(a.coinId) == null);
     for (final g in _gardes.values) {
       g.removeWhere((id) => coin(id) == null);
@@ -155,6 +164,27 @@ class Depot extends ChangeNotifier {
   );
   List<Avis> get mesAvis => _avis.where((a) => a.auteurId == _moiId).toList();
 
+  /// Compte supprimé : ses avis en ligne et ses favoris quittent le téléphone.
+  Future<void> oublierCompte(String uuid) {
+    _avis.removeWhere((a) => a.auteurId == uuid && estUuid(a.id));
+    _gardes.remove(uuid);
+    _vues.remove(uuid);
+    for (final r in _reactions.values) {
+      r.remove(uuid);
+    }
+    _comptes = [
+      for (final c in _comptes)
+        if (c.id != uuid) c,
+    ];
+    if (_moiId == uuid) {
+      if (!_comptes.any((c) => c.id == 'moi')) {
+        _comptes = [const Compte(id: 'moi', nom: 'Moi'), ..._comptes];
+      }
+      _moiId = 'moi';
+    }
+    return _enregistrer();
+  }
+
   /// Passe sur un autre compte de test.
   Future<void> changerDeCompte(String id) {
     _moiId = id;
@@ -187,6 +217,11 @@ class Depot extends ChangeNotifier {
 
   bool connaitAvis(String id) => _avis.any((a) => a.id == id);
 
+  Avis? _avisParId(String id) => _avis.where((a) => a.id == id).firstOrNull;
+
+  /// Mes propositions pas encore validées.
+  List<Coin> get coinsEnAttente => _coins.where((c) => c.enAttente).toList();
+
   Coin? coin(String id) => _coins.where((c) => c.id == id).firstOrNull;
 
   /// Tous les coins, du mieux noté au moins bien noté.
@@ -209,9 +244,26 @@ class Depot extends ChangeNotifier {
       n.isEmpty ? null : n.reduce((a, b) => a + b) / n.length;
 
   Set<String> get _mesGardes => _gardes.putIfAbsent(_moiId, () => {});
-  int nbReactions(String avisId) => _reactions[avisId]?.length ?? 0;
-  bool aReagi(String avisId) => _reactions[avisId]?.contains(_moiId) ?? false;
+  /// « J'ai faim » : le serveur fait foi pour un avis en ligne, le téléphone pour les autres.
+  int nbReactions(String avisId) {
+    final a = _avisParId(avisId);
+    if (a != null && estUuid(a.id)) return a.nbFaim;
+    return _reactions[avisId]?.length ?? 0;
+  }
 
+  bool aReagi(String avisId) {
+    final a = _avisParId(avisId);
+    if (a != null && estUuid(a.id)) return a.jaiFaim;
+    return _reactions[avisId]?.contains(_moiId) ?? false;
+  }
+
+  Future<void> definirFaim(String avisId, int nb, bool moi) {
+    final i = _avis.indexWhere((a) => a.id == avisId);
+    if (i >= 0) _avis[i] = _avis[i].avecFaim(nb, moi);
+    return _enregistrer();
+  }
+
+  /// Réaction gardée sur le téléphone seulement (avis d'exemple ou pas encore en ligne).
   Future<void> reagir(String avisId) {
     final r = _reactions.putIfAbsent(avisId, () => {});
     if (!r.remove(_moiId)) r.add(_moiId);
@@ -313,6 +365,7 @@ class Depot extends ChangeNotifier {
     List<String>? noteVerdicts,
     String? coverUrl,
     int nbAvis = 0,
+    bool enAttente = false,
   }) async {
     final c = Coin(
       id: id ?? _nouvelId(),
@@ -328,6 +381,7 @@ class Depot extends ChangeNotifier {
       noteVerdicts: noteVerdicts,
       coverUrl: coverUrl,
       nbAvis: nbAvis,
+      enAttente: enAttente,
     );
     final i = _coins.indexWhere((x) => x.id == c.id);
     if (i >= 0) {

@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from apps.accounts.serializers import PublicUserSerializer, absolute_media_url
 from apps.core.icons import DEFAULT_ICON, library_icon_url, library_keys
-from apps.core.models import Category, MapSettings, Offer, Place, Report, Review
+from apps.core.models import Category, CrowdReport, MapSettings, Offer, Place, Report, Review
 
 
 def _request(serializer):
@@ -152,13 +152,19 @@ class PlaceSerializer(serializers.ModelSerializer):
     latitude = serializers.FloatField(read_only=True)
     longitude = serializers.FloatField(read_only=True)
     distance_m = serializers.SerializerMethodField(help_text='Distance en mètres, seulement avec ?lat=&lng=')
+    # « C'est comment, là ? » : dernière affluence signalée, null au bout de CROWD_REPORT_HOURS.
+    crowd_level = serializers.ChoiceField(
+        CrowdReport.Level.choices, read_only=True, allow_null=True, default=None,
+        help_text='Affluence signalée récemment : CALM, BUSY, FULL, ou null',
+    )
+    crowd_reported_at = serializers.DateTimeField(read_only=True, allow_null=True, default=None)
 
     class Meta:
         model = Place
         fields = [
             'id', 'slug', 'name', 'description', 'latitude', 'longitude', 'district', 'city',
             'price_level', 'price_label', 'average_rating', 'review_count', 'primary_category', 'cover_url',
-            'distance_m',
+            'distance_m', 'crowd_level', 'crowd_reported_at',
         ]
 
     def get_distance_m(self, place) -> int | None:
@@ -268,10 +274,20 @@ class ReviewSerializer(serializers.ModelSerializer):
     author = PublicUserSerializer(read_only=True)
     photos = PhotoSerializer(many=True, read_only=True)
     is_mine = serializers.SerializerMethodField()
+    criteria = serializers.DictField(
+        child=serializers.IntegerField(), read_only=True,
+        help_text='Note de 1 à 5 par critère, par exemple {"Cuisson": 4}',
+    )
+    # Calculés par ReviewRepository.with_hungry.
+    hungry_count = serializers.IntegerField(read_only=True, default=0, help_text='Personnes à qui l\'avis a donné faim')
+    i_am_hungry = serializers.BooleanField(read_only=True, default=False, help_text='J\'ai dit « J\'ai faim » sur cet avis')
 
     class Meta:
         model = Review
-        fields = ['id', 'place', 'author', 'rating', 'comment', 'photos', 'is_mine', 'created_at', 'updated_at']
+        fields = [
+            'id', 'place', 'author', 'rating', 'comment', 'criteria', 'photos', 'is_mine',
+            'hungry_count', 'i_am_hungry', 'created_at', 'updated_at',
+        ]
         read_only_fields = ['id', 'place', 'created_at', 'updated_at']
 
     def get_is_mine(self, review) -> bool:
@@ -280,10 +296,40 @@ class ReviewSerializer(serializers.ModelSerializer):
 
 
 class ReviewWriteSerializer(serializers.ModelSerializer):
+    criteria = serializers.DictField(
+        child=serializers.IntegerField(min_value=1, max_value=5), required=False,
+        help_text='Note de 1 à 5 par critère de la catégorie, par exemple {"Cuisson": 4}',
+    )
+
     class Meta:
         model = Review
-        fields = ['rating', 'comment']
+        fields = ['rating', 'comment', 'criteria']
         extra_kwargs = {'comment': {'max_length': 2000}}
+
+    def validate_criteria(self, value):
+        if len(value) > settings.MAX_REVIEW_CRITERIA:
+            raise serializers.ValidationError(f'{settings.MAX_REVIEW_CRITERIA} critères maximum.')
+        cleaned = {}
+        for name, score in value.items():
+            name = str(name).strip()
+            if not name or len(name) > 40:
+                raise serializers.ValidationError('Chaque critère a un nom de 40 caractères maximum.')
+            cleaned[name] = score
+        return cleaned
+
+
+class HungrySerializer(serializers.Serializer):
+    hungry_count = serializers.IntegerField(help_text='Personnes à qui l\'avis a donné faim')
+    i_am_hungry = serializers.BooleanField()
+
+
+class CrowdReportSerializer(serializers.Serializer):
+    level = serializers.ChoiceField(CrowdReport.Level.choices, help_text='CALM, BUSY ou FULL')
+
+
+class CrowdStatusSerializer(serializers.Serializer):
+    crowd_level = serializers.ChoiceField(CrowdReport.Level.choices)
+    crowd_reported_at = serializers.DateTimeField()
 
 
 class MyReviewSerializer(ReviewSerializer):

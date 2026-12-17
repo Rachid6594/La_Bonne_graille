@@ -168,6 +168,7 @@ class Coin {
     this.nbAvis = 0,
     this.affluence,
     this.affluenceLe,
+    this.enAttente = false,
     this.exemple = false,
   });
 
@@ -198,6 +199,7 @@ class Coin {
     affluenceLe: j['affluenceLe'] == null
         ? null
         : DateTime.parse(j['affluenceLe'] as String),
+    enAttente: j['enAttente'] as bool? ?? false,
     exemple: j['exemple'] as bool? ?? false,
   );
 
@@ -222,6 +224,9 @@ class Coin {
   final int nbAvis;
   final Affluence? affluence;
   final DateTime? affluenceLe;
+
+  /// Proposé par moi, pas encore validé : seul moi le vois.
+  final bool enAttente;
   final bool exemple;
 
   Color? get _couleurCategorie {
@@ -266,6 +271,7 @@ class Coin {
     nbAvis: nbAvis,
     affluence: a,
     affluenceLe: le,
+    enAttente: enAttente,
     exemple: exemple,
   );
 
@@ -286,6 +292,7 @@ class Coin {
     'nbAvis': nbAvis,
     'affluence': affluence?.name,
     'affluenceLe': affluenceLe?.toIso8601String(),
+    'enAttente': enAttente,
     'exemple': exemple,
   };
 }
@@ -304,6 +311,8 @@ class Avis {
     this.texte = '',
     this.criteres = const {},
     this.photo,
+    this.nbFaim = 0,
+    this.jaiFaim = false,
     this.exemple = false,
   });
 
@@ -316,6 +325,8 @@ class Avis {
     texte: j['texte'] as String? ?? '',
     criteres: Map<String, int>.from(j['criteres'] as Map? ?? const {}),
     photo: j['photo'] as String?,
+    nbFaim: (j['nbFaim'] as num?)?.toInt() ?? 0,
+    jaiFaim: j['jaiFaim'] as bool? ?? false,
     exemple: j['exemple'] as bool? ?? false,
   );
 
@@ -329,9 +340,27 @@ class Avis {
   final String texte;
   final Map<String, int> criteres;
 
-  /// Photo réduite, encodée en base64.
+  /// Photo : adresse sur le serveur, ou image réduite en base64 pour un avis resté sur le téléphone.
   final String? photo;
+
+  /// « J'ai faim » d'après le serveur (avis en ligne seulement).
+  final int nbFaim;
+  final bool jaiFaim;
   final bool exemple;
+
+  Avis avecFaim(int nb, bool moi) => Avis(
+    id: id,
+    coinId: coinId,
+    auteurId: auteurId,
+    note: note,
+    date: date,
+    texte: texte,
+    criteres: criteres,
+    photo: photo,
+    nbFaim: nb,
+    jaiFaim: moi,
+    exemple: exemple,
+  );
 
   Map<String, dynamic> versJson() => {
     'id': id,
@@ -342,6 +371,8 @@ class Avis {
     'texte': texte,
     'criteres': criteres,
     'photo': photo,
+    'nbFaim': nbFaim,
+    'jaiFaim': jaiFaim,
     'exemple': exemple,
   };
 }

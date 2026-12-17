@@ -16,6 +16,7 @@ import 'ecrans/potes.dart';
 import 'ecrans/profil.dart';
 import 'ecrans/surprise.dart';
 import 'natif.dart';
+import 'non_lus.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -24,14 +25,13 @@ Future<void> main() async {
   final depot = await Depot.ouvrir();
   final api = await Api.ouvrir();
   depot.addListener(() => Natif.majWidget(depot));
-  runApp(GrailleApp(depot: depot, api: api));
+  runApp(GrailleApp(depot: depot, api: api, nonLus: NonLus(api)));
   await Natif.majWidget(depot);
   // Pack tuiles Ouaga en arrière-plan (ne bloque pas le démarrage).
   unawaited(assurerPackOuaga());
   // Sync lieux en arrière-plan (échoue silencieusement hors ligne).
   try {
-    final coins = await api.places.lister();
-    await depot.importerLieuxServeur(coins);
+    await synchroniserLieux(api, depot);
   } catch (_) {}
   if (api.session.connecte &&
       api.session.userUuid != null &&
@@ -52,11 +52,13 @@ class GrailleApp extends StatelessWidget {
     super.key,
     required this.depot,
     this.api,
+    this.nonLus,
     this.tuiles = true,
   });
 
   final Depot depot;
   final Api? api;
+  final NonLus? nonLus;
 
   /// Désactivé dans les tests, qui n'ont pas de réseau.
   final bool tuiles;
@@ -69,6 +71,9 @@ class GrailleApp extends StatelessWidget {
       theme: themeGraille(),
       home: Accueil(tuiles: tuiles),
     );
+    if (nonLus != null) {
+      app = NonLusScope(nonLus: nonLus!, child: app);
+    }
     if (api != null) {
       app = ApiScope(api: api!, child: app);
     }
@@ -124,8 +129,15 @@ class _AccueilState extends State<Accueil> {
     final actif = nuit ? Couleurs.citron : Couleurs.bleu;
     final repos = nuit ? Colors.white : Couleurs.encre;
 
-    Widget onglet(int i, IconData icone, IconData plein, String nom) =>
-        Expanded(
+    final nonLus = NonLusScope.of(context)?.total ?? 0;
+
+    Widget onglet(
+      int i,
+      IconData icone,
+      IconData plein,
+      String nom, {
+      int pastille = 0,
+    }) => Expanded(
           child: Semantics(
             selected: i == _onglet,
             button: true,
@@ -138,10 +150,16 @@ class _AccueilState extends State<Accueil> {
                     scale: i == _onglet ? 1.15 : 1,
                     duration: const Duration(milliseconds: 260),
                     curve: Curves.easeOutBack,
-                    child: Icon(
-                      i == _onglet ? plein : icone,
-                      size: 22,
-                      color: i == _onglet ? actif : repos,
+                    child: Badge(
+                      isLabelVisible: pastille > 0,
+                      label: Text(pastille > 9 ? '9+' : '$pastille'),
+                      backgroundColor: Couleurs.braise,
+                      textColor: Couleurs.encre,
+                      child: Icon(
+                        i == _onglet ? plein : icone,
+                        size: 22,
+                        color: i == _onglet ? actif : repos,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -187,6 +205,7 @@ class _AccueilState extends State<Accueil> {
                     Icons.chat_bubble_outline_rounded,
                     Icons.chat_bubble_rounded,
                     'Potes',
+                    pastille: nonLus,
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),

@@ -10,6 +10,7 @@ import 'package:geolocator/geolocator.dart';
 import '../api/api.dart';
 import '../api/categories_api.dart';
 import '../api/places_api.dart';
+import '../api/sync.dart';
 import '../carte_cache.dart';
 import '../carte_pins.dart';
 import '../depot.dart';
@@ -148,9 +149,10 @@ class _CartePageState extends State<CartePage> {
   Future<void> _syncLieux({bool direOk = false}) async {
     final api = ApiScope.lire(context);
     if (api == null || !mounted) return;
+    final depot = Graille.lire(context);
     try {
       final cats = await api.categories.lister();
-      final coins = await api.places.lister();
+      final coins = await synchroniserLieux(api, depot);
       unawaited(_chargerIconeMoi());
       if (!mounted) return;
       _dernierSync = DateTime.now();
@@ -162,9 +164,6 @@ class _CartePageState extends State<CartePage> {
         await _majCercles();
         return;
       }
-      final depot = Graille.lire(context);
-      await depot.importerLieuxServeur(coins);
-      if (!mounted) return;
       // La fiche ouverte reste ouverte, sauf si le lieu n'est plus sur la carte.
       if (_choisi != null && depot.coin(_choisi!) == null) {
         setState(() => _choisi = null);

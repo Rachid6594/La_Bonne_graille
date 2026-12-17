@@ -1,6 +1,7 @@
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, IntegerField, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Coalesce
 
-from apps.core.models import Place, Report, Review, ReviewPhoto
+from apps.core.models import HungryReaction, Place, Report, Review, ReviewPhoto
 
 from .base import BaseRepository
 
@@ -29,8 +30,27 @@ class ReviewRepository(BaseRepository[Review]):
     def _with_relations(self, queryset):
         return queryset.select_related('author', 'place').prefetch_related('photos')
 
-    def list_published_for_place(self, place):
-        return self._with_relations(self.model.objects.filter(place=place, status=Review.Status.PUBLISHED))
+    def with_hungry(self, queryset, viewer=None):
+        """Ajoute hungry_count (« J'ai faim ») et i_am_hungry pour la personne qui regarde."""
+        # Sous-requête : une jointure fausserait les autres compteurs (signalements).
+        counts = (
+            HungryReaction.objects.filter(review=OuterRef('pk'))
+            .values('review')
+            .annotate(total=Count('pk'))
+            .values('total')
+        )
+        queryset = queryset.annotate(hungry_count=Coalesce(Subquery(counts, output_field=IntegerField()), 0))
+        if viewer is None or not viewer.is_authenticated:
+            return queryset.annotate(i_am_hungry=Value(False))
+        return queryset.annotate(
+            i_am_hungry=Exists(HungryReaction.objects.filter(review=OuterRef('pk'), user=viewer)),
+        )
+
+    def _for_reader(self, queryset, viewer):
+        return self.with_hungry(self._with_relations(queryset), viewer)
+
+    def list_published_for_place(self, place, viewer=None):
+        return self._for_reader(self.model.objects.filter(place=place, status=Review.Status.PUBLISHED), viewer)
 
     def latest_published_by_authors(self, author_ids) -> dict:
         """Dernier avis publié de chaque auteur, sur un lieu visible de tous : {auteur: avis}."""
@@ -45,13 +65,22 @@ class ReviewRepository(BaseRepository[Review]):
         return {review.author_id: review for review in reviews}
 
     def list_by_author(self, author):
-        return self._with_relations(self.model.objects.filter(author=author))
+        return self._for_reader(self.model.objects.filter(author=author), author)
 
-    def get_published(self, pk) -> Review | None:
-        return self._with_relations(self.model.objects.filter(pk=pk, status=Review.Status.PUBLISHED)).first()
+    def get_published(self, pk, viewer=None) -> Review | None:
+        return self._for_reader(self.model.objects.filter(pk=pk, status=Review.Status.PUBLISHED), viewer).first()
 
     def get_by_author(self, pk, author) -> Review | None:
-        return self._with_relations(self.model.objects.filter(pk=pk, author=author)).first()
+        return self._for_reader(self.model.objects.filter(pk=pk, author=author), author).first()
+
+    def set_hungry(self, user, review, hungry: bool) -> None:
+        if hungry:
+            HungryReaction.objects.get_or_create(user=user, review=review)
+        else:
+            HungryReaction.objects.filter(user=user, review=review).delete()
+
+    def count_hungry(self, review) -> int:
+        return HungryReaction.objects.filter(review=review).count()
 
     def admin_search(self, *, status: str = '', reported_min: int = 0, query: str = '', place_id=None):
         queryset = self.model.objects.all()

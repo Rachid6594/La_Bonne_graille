@@ -291,6 +291,10 @@ class Review(UUIDModel):
         'note', validators=[MinValueValidator(1), MaxValueValidator(5)],
     )
     comment = models.TextField('commentaire', blank=True)
+    criteria = models.JSONField(
+        'notes par critère', default=dict, blank=True,
+        help_text='Note de 1 à 5 par critère de la catégorie, par exemple {"Cuisson": 4}',
+    )
     status = models.CharField(
         'statut', max_length=10, choices=Status.choices, default=Status.PUBLISHED,
     )
@@ -337,6 +341,42 @@ class Favorite(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['user', 'place'], name='unique_favorite'),
         ]
+
+
+class HungryReaction(models.Model):
+    """« J'ai faim » : l'avis d'un autre a donné envie d'y aller."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='hungry_reactions')
+    review = models.ForeignKey(Review, on_delete=models.CASCADE, related_name='hungry_reactions')
+    created_at = models.DateTimeField('créé le', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = '« J\'ai faim »'
+        verbose_name_plural = '« J\'ai faim »'
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'review'], name='unique_hungry_reaction'),
+        ]
+
+
+class CrowdReport(UUIDModel):
+    """« C'est comment, là ? » : l'affluence vue sur place. Seul le dernier compte, et pas longtemps."""
+
+    class Level(models.TextChoices):
+        CALM = 'CALM', 'Tranquille'
+        BUSY = 'BUSY', 'Ça chauffe'
+        FULL = 'FULL', 'Plein feu'
+
+    place = models.ForeignKey(Place, on_delete=models.CASCADE, related_name='crowd_reports')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='crowd_reports')
+    level = models.CharField('affluence', max_length=10, choices=Level.choices)
+    created_at = models.DateTimeField('signalé le', auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'affluence signalée'
+        verbose_name_plural = 'affluences signalées'
+        indexes = [models.Index(fields=['place', '-created_at'], name='crowd_place_recent')]
 
 
 class Report(UUIDModel):

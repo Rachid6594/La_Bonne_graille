@@ -22,8 +22,10 @@ urlpatterns = [
         name='place-photo-detail',
     ),
     path('api/places/<uuid:pk>/favorite/', api.FavoriteAPIView.as_view(), name='place-favorite'),
+    path('api/places/<uuid:pk>/crowd/', api.PlaceCrowdAPIView.as_view(), name='place-crowd'),
     path('api/places/<uuid:pk>/reviews/', api.PlaceReviewListCreateAPIView.as_view(), name='place-review-list'),
     path('api/reviews/<uuid:pk>/', api.ReviewDetailAPIView.as_view(), name='review-detail'),
+    path('api/reviews/<uuid:pk>/hungry/', api.ReviewHungryAPIView.as_view(), name='review-hungry'),
     path('api/reviews/<uuid:pk>/photos/', api.ReviewPhotoListAPIView.as_view(), name='review-photo-list'),
     path(
         'api/reviews/<uuid:pk>/photos/<uuid:photo_id>/',

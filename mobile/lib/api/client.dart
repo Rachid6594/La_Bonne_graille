@@ -78,6 +78,50 @@ class ApiClient {
     return const [];
   }
 
+  /// Liste paginée par l'API (`{count, next, results}`) : suit les pages jusqu'au bout.
+  /// Une liste non paginée est rendue telle quelle. [maxPages] borne la boucle.
+  Future<List<dynamic>> getAllPages(
+    String path, {
+    Map<String, String>? query,
+    bool auth = false,
+    int pageSize = 100,
+    int maxPages = 50,
+  }) async {
+    final tout = <dynamic>[];
+    for (var page = 1; page <= maxPages; page++) {
+      final data = await get(
+        path,
+        query: {...?query, 'page': '$page', 'page_size': '$pageSize'},
+        auth: auth,
+      );
+      if (data is List) return [...tout, ...data];
+      if (data is! Map) break;
+      final results = data['results'];
+      if (results is List) tout.addAll(results);
+      if (data['next'] == null || results is! List || results.isEmpty) break;
+    }
+    return tout;
+  }
+
+  /// Une seule page d'une liste paginée, et s'il en reste après.
+  Future<({List<dynamic> results, bool suite})> getPage(
+    String path, {
+    int page = 1,
+    int pageSize = 30,
+    bool auth = false,
+  }) async {
+    final data = await get(
+      path,
+      query: {'page': '$page', 'page_size': '$pageSize'},
+      auth: auth,
+    );
+    if (data is List) return (results: data, suite: false);
+    if (data is Map && data['results'] is List) {
+      return (results: data['results'] as List, suite: data['next'] != null);
+    }
+    return (results: const <dynamic>[], suite: false);
+  }
+
   Future<Map<String, dynamic>> postJson(
     String path,
     Map<String, dynamic> body, {
@@ -98,13 +142,11 @@ class ApiClient {
     return {};
   }
 
-  Future<void> put(String path, {bool auth = true}) async {
-    await _json('PUT', path, auth: auth, accepterVide: true);
-  }
+  Future<dynamic> put(String path, {bool auth = true}) =>
+      _json('PUT', path, auth: auth, accepterVide: true);
 
-  Future<void> delete(String path, {bool auth = true}) async {
-    await _json('DELETE', path, auth: auth, accepterVide: true);
-  }
+  Future<dynamic> delete(String path, {bool auth = true}) =>
+      _json('DELETE', path, auth: auth, accepterVide: true);
 
   Future<Map<String, dynamic>> postMultipart(
     String path, {

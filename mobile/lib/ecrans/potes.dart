@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import '../api/api.dart';
 import '../api/client.dart';
 import '../api/friends_api.dart';
+import '../api/messages_api.dart';
 import '../depot.dart';
 import '../modeles.dart';
+import '../non_lus.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'coin.dart';
@@ -228,11 +230,30 @@ class _PotesServeurState extends State<_PotesServeur> {
     }
   }
 
+  /// Dernier message échangé, sinon le dernier avis du pote.
+  String _resume(AmiResume a, ConversationResume? conv) {
+    final m = conv?.lastMessage;
+    if (m != null) {
+      final contenu = m.text.isNotEmpty
+          ? m.text
+          : (m.place != null ? 'A partagé ${m.place!.nom}' : 'Message');
+      return m.isMine ? 'Toi : $contenu' : contenu;
+    }
+    final da = a.dernierAvis;
+    if (da == null) return 'Discuter';
+    return da.placeNom.isNotEmpty
+        ? 'A noté ${da.placeNom}, ${ilYA(da.date)}'
+        : 'Dernier avis ${ilYA(da.date)}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final nonLus = NonLusScope.of(context);
     return SafeArea(
       child: RefreshIndicator(
-        onRefresh: _charger,
+        onRefresh: () async {
+          await Future.wait([_charger(), if (nonLus != null) nonLus.actualiser()]);
+        },
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           children: [
@@ -318,7 +339,10 @@ class _PotesServeurState extends State<_PotesServeur> {
                 padding: EdgeInsets.symmetric(vertical: 20),
                 child: Text('Pas encore de potes. Partage ton code !'),
               ),
-            for (final a in _amis ?? const <AmiResume>[])
+            for (final (a, nb) in [
+              for (final a in _amis ?? const <AmiResume>[])
+                (a, nonLus?.pour(a.userId) ?? 0),
+            ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: InkWell(
@@ -348,24 +372,36 @@ class _PotesServeurState extends State<_PotesServeur> {
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             Text(
-                              a.dernierAvis == null
-                                  ? 'Discuter'
-                                  : a.dernierAvis!.placeNom.isNotEmpty
-                                      ? 'A noté ${a.dernierAvis!.placeNom}, ${ilYA(a.dernierAvis!.date)}'
-                                      : 'Dernier avis ${ilYA(a.dernierAvis!.date)}',
-                              style: outfit(fontSize: 13, color: Couleurs.gris),
+                              _resume(a, nonLus?.conversation(a.userId)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: outfit(
+                                fontSize: 13,
+                                color: nb > 0 ? Couleurs.encre : Couleurs.gris,
+                                fontWeight: nb > 0
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Message',
+                        tooltip: nb > 0
+                            ? '$nb message${nb > 1 ? 's' : ''} à lire'
+                            : 'Message',
                         onPressed: () => ouvrirDiscussion(
                           context,
                           userId: a.userId,
                           pseudo: a.pseudo,
                         ),
-                        icon: const Icon(Icons.chat_bubble_outline_rounded),
+                        icon: Badge(
+                          isLabelVisible: nb > 0,
+                          label: Text('$nb'),
+                          backgroundColor: Couleurs.braise,
+                          textColor: Couleurs.encre,
+                          child: const Icon(Icons.chat_bubble_outline_rounded),
+                        ),
                       ),
                       if (a.dernierAvis != null &&
                           a.dernierAvis!.placeId.isNotEmpty)

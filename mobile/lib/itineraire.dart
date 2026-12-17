@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
+import 'api/config.dart';
+
 /// Position GPS actuelle (demande la permission si besoin).
 Future<LatLng?> positionActuelle() async {
   final service = await Geolocator.isLocationServiceEnabled();
@@ -38,16 +40,23 @@ Future<LatLng?> positionActuelle() async {
   }
 }
 
-/// Trace routier OSRM (OpenStreetMap). Repli : ligne droite.
+/// Trace routier OSRM sur les serveurs publics de FOSSGIS (données OpenStreetMap).
+/// Ils acceptent les applis tant qu'on reste raisonnable : une requête à la fois,
+/// une appli identifiable. Si l'appli grossit, il faudra notre propre serveur de routage.
+/// Repli : ligne droite.
+const _routage = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
+
 Future<List<ml.LatLng>> tracerVers(LatLng depart, LatLng arrivee) async {
   final uri = Uri.parse(
-    'https://router.project-osrm.org/route/v1/driving/'
+    '$_routage'
     '${depart.longitude},${depart.latitude};'
     '${arrivee.longitude},${arrivee.latitude}'
     '?overview=full&geometries=geojson',
   );
   try {
-    final res = await http.get(uri).timeout(const Duration(seconds: 8));
+    final res = await http
+        .get(uri, headers: {'User-Agent': agentGraille})
+        .timeout(const Duration(seconds: 8));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final routes = data['routes'];

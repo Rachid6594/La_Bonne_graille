@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../anim.dart';
+import '../api/api.dart';
+import '../api/sync.dart';
 import '../depot.dart';
 import '../modeles.dart';
 import '../theme.dart';
@@ -263,16 +265,21 @@ class BoutonFaim extends StatelessWidget {
     final depot = Graille.of(context);
     final oui = depot.aReagi(avis.id);
     final n = depot.nbReactions(avis.id);
+    Future<void> basculer() async {
+      final erreur = await basculerFaimApi(ApiScope.lire(context), depot, avis.id);
+      if (erreur != null && context.mounted) dire(context, erreur);
+    }
+
     return Semantics(
       label: "J'ai faim, $n",
       selected: oui,
       button: true,
       excludeSemantics: true,
-      onTap: () => depot.reagir(avis.id),
+      onTap: basculer,
       child: Appui(
         onTap: () {
           petitChoc();
-          depot.reagir(avis.id);
+          basculer();
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),

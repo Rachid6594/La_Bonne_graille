@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import 'api/config.dart';
+
 class LieuDetecte {
   const LieuDetecte({this.quartier = '', this.ville = ''});
 
@@ -26,7 +28,20 @@ Future<LieuDetecte> detecterLieu(LatLng position) async {
   return lieu;
 }
 
+/// Nominatim demande une requête par seconde au plus.
+DateTime? _derniereRequete;
+
+Future<void> _patienter() async {
+  final avant = _derniereRequete;
+  if (avant != null) {
+    final reste = const Duration(milliseconds: 1100) - DateTime.now().difference(avant);
+    if (reste > Duration.zero) await Future<void>.delayed(reste);
+  }
+  _derniereRequete = DateTime.now();
+}
+
 Future<LieuDetecte> _reverse(LatLng position, {required int zoom}) async {
+  await _patienter();
   final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
     'lat': position.latitude.toString(),
     'lon': position.longitude.toString(),
@@ -40,7 +55,7 @@ Future<LieuDetecte> _reverse(LatLng position, {required int zoom}) async {
           uri,
           headers: {
             'Accept': 'application/json',
-            'User-Agent': 'GrailleMap/0.2 (mobile; contact@graille.local)',
+            'User-Agent': agentGraille,
           },
         )
         .timeout(const Duration(seconds: 6));
