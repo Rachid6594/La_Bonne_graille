@@ -6,8 +6,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api.dart';
-import '../api/client.dart';
 import '../depot.dart';
+import '../hors_ligne.dart';
 import '../modeles.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -135,15 +135,17 @@ class _AvisPageState extends State<AvisPage> {
             // L'avis est déjà en ligne ; la photo reste locale.
           }
         }
-      } on ApiException catch (e) {
+      } catch (e) {
         if (!mounted) return;
         setState(() => _envoi = false);
-        dire(context, e.message);
-        return;
-      } catch (_) {
-        if (!mounted) return;
-        setState(() => _envoi = false);
-        dire(context, "L'avis n'a pas pu être envoyé. Réessaie.");
+        dire(
+          context,
+          texteErreur(
+            e,
+            ZoneReseau.avis,
+            repli: "L'avis n'a pas pu être envoyé. Réessaie.",
+          ),
+        );
         return;
       }
     } else {

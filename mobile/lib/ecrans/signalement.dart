@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../api/api.dart';
-import '../api/client.dart';
 import '../api/reports_api.dart';
+import '../hors_ligne.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -109,14 +109,17 @@ class _FeuilleSignalementState extends State<_FeuilleSignalement> {
           duration: Duration(seconds: 2),
         ),
       );
-    } on ApiException catch (e) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _envoi = false);
-      dire(context, e.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _envoi = false);
-      dire(context, 'Envoi impossible · réessaie');
+      dire(
+        context,
+        texteErreur(
+          e,
+          ZoneReseau.signalement,
+          repli: 'Envoi impossible · réessaie',
+        ),
+      );
     }
   }
 

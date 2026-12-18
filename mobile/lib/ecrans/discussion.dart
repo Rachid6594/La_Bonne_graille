@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/api.dart';
-import '../api/client.dart';
 import '../api/messages_api.dart';
+import '../hors_ligne.dart';
 import '../non_lus.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -48,8 +48,10 @@ Future<void> partagerLieuAvecPote(
     amis = [
       for (final a in liste) AmiChoix(id: a.userId, pseudo: a.pseudo),
     ];
-  } catch (_) {
-    if (context.mounted) dire(context, 'Impossible de charger tes potes');
+  } catch (e) {
+    if (context.mounted) {
+      dire(context, texteErreur(e, ZoneReseau.partage));
+    }
     return;
   }
   if (!context.mounted) return;
@@ -192,7 +194,14 @@ class _DiscussionPageState extends State<DiscussionPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _chargementAnciens = false);
-      dire(context, e is ApiException ? e.message : 'Impossible de charger la suite');
+      dire(
+        context,
+        texteErreur(
+          e,
+          ZoneReseau.discussion,
+          repli: 'Impossible de charger la suite',
+        ),
+      );
     }
   }
 
@@ -216,7 +225,11 @@ class _DiscussionPageState extends State<DiscussionPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Impossible de charger';
+        _erreur = texteErreur(
+          e,
+          ZoneReseau.discussion,
+          repli: 'Impossible de charger',
+        );
         _chargement = false;
       });
     }
@@ -257,14 +270,13 @@ class _DiscussionPageState extends State<DiscussionPage> {
         _envoi = false;
       });
       _scrollBas();
-    } on ApiException catch (e) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _envoi = false);
-      dire(context, e.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _envoi = false);
-      dire(context, 'Envoi impossible');
+      dire(
+        context,
+        texteErreur(e, ZoneReseau.discussion, repli: 'Envoi impossible'),
+      );
     }
   }
 
@@ -301,11 +313,43 @@ class _DiscussionPageState extends State<DiscussionPage> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(_erreur!, textAlign: TextAlign.center),
-                              const SizedBox(height: 12),
-                              FilledButton(
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: const BoxDecoration(
+                                  color: Couleurs.jaune,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.wifi_off_rounded,
+                                  size: 32,
+                                  color: Couleurs.nuit,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Discussion coupée',
+                                style: sticker(20),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _erreur!,
+                                textAlign: TextAlign.center,
+                                style: outfit(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
                                 onPressed: _charger,
-                                child: const Text('Réessayer'),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Couleurs.nuit,
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Réessayer'),
                               ),
                             ],
                           ),

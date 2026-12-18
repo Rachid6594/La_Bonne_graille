@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -5,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 
 import 'api/config.dart';
 
@@ -155,16 +157,152 @@ bool _sembleSvg(Uint8List bytes) {
   return head.startsWith('<?xml') || head.startsWith('<svg');
 }
 
-Future<Uint8List?> telechargerIcone(String url) async {
+Future<Directory> _dossierIcones() async {
+  final root = await getApplicationSupportDirectory();
+  final dir = Directory('${root.path}/icones_cat');
+  if (!await dir.exists()) {
+    await dir.create(recursive: true);
+  }
+  return dir;
+}
+
+String _cleIcone(String url) =>
+    url.hashCode.toUnsigned(32).toRadixString(16);
+
+Future<File> _fichierIcone(String url) async {
+  final dir = await _dossierIcones();
+  return File('${dir.path}/${_cleIcone(url)}');
+}
+
+Future<Uint8List?> lireIconeCache(String url) async {
   final cible = normaliserUrlMedia(url);
   if (cible.isEmpty) return null;
   try {
-    final res = await http
-        .get(Uri.parse(cible))
-        .timeout(const Duration(seconds: 6));
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      return res.bodyBytes;
+    final f = await _fichierIcone(cible);
+    if (await f.exists()) {
+      final bytes = await f.readAsBytes();
+      if (bytes.isNotEmpty) return bytes;
     }
   } catch (_) {}
   return null;
+}
+
+Future<void> ecrireIconeCache(String url, Uint8List bytes) async {
+  if (bytes.isEmpty) return;
+  final cible = normaliserUrlMedia(url);
+  if (cible.isEmpty) return;
+  try {
+    final f = await _fichierIcone(cible);
+    await f.writeAsBytes(bytes, flush: true);
+  } catch (_) {}
+}
+
+/// Sert le cache disque d’abord (hors ligne immédiat) ; sinon télécharge.
+Future<Uint8List?> telechargerIcone(
+  String url, {
+  bool forcerReseau = false,
+}) async {
+  final cible = normaliserUrlMedia(url);
+  if (cible.isEmpty) return null;
+  if (!forcerReseau) {
+    final cache = await lireIconeCache(cible);
+    if (cache != null && cache.isNotEmpty) return cache;
+  }
+  try {
+    final res = await http
+        .get(Uri.parse(cible))
+        .timeout(const Duration(seconds: 4));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final bytes = res.bodyBytes;
+      await ecrireIconeCache(cible, bytes);
+      return bytes;
+    }
+  } catch (_) {
+    // Hors ligne / timeout.
+  }
+  return lireIconeCache(cible);
+}
+
+/// Précharge / rafraîchit les icônes catégories / pins quand le réseau répond.
+Future<void> prechargerIcones(Iterable<String> urls) async {
+  final vues = <String>{};
+  for (final raw in urls) {
+    final url = normaliserUrlMedia(raw);
+    if (url.isEmpty || !vues.add(url)) continue;
+    await telechargerIcone(url, forcerReseau: true);
+  }
+}
+
+/// Image catégorie qui préfère le cache disque (OK hors ligne).
+class IconeCachee extends StatefulWidget {
+  const IconeCachee({
+    super.key,
+    required this.url,
+    this.width = 18,
+    this.height = 18,
+    this.color,
+    this.fallback,
+  });
+
+  final String url;
+  final double width;
+  final double height;
+  final Color? color;
+  final Widget? fallback;
+
+  @override
+  State<IconeCachee> createState() => _IconeCacheeState();
+}
+
+class _IconeCacheeState extends State<IconeCachee> {
+  Uint8List? _bytes;
+  bool _svg = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  @override
+  void didUpdateWidget(covariant IconeCachee oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url) _charger();
+  }
+
+  Future<void> _charger() async {
+    final bytes = await telechargerIcone(widget.url);
+    if (!mounted) return;
+    setState(() {
+      _bytes = bytes;
+      _svg = bytes != null &&
+          (widget.url.toLowerCase().contains('.svg') || _sembleSvg(bytes));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = _bytes;
+    final fallback = widget.fallback ??
+        Icon(Icons.restaurant, size: widget.width - 2, color: widget.color);
+    if (bytes == null || bytes.isEmpty) return fallback;
+    if (_svg) {
+      return SvgPicture.memory(
+        bytes,
+        width: widget.width,
+        height: widget.height,
+        colorFilter: widget.color == null
+            ? null
+            : ColorFilter.mode(widget.color!, BlendMode.srcIn),
+        placeholderBuilder: (_) => fallback,
+      );
+    }
+    return Image.memory(
+      bytes,
+      width: widget.width,
+      height: widget.height,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
 }

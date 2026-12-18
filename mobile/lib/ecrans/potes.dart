@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api.dart';
-import '../api/client.dart';
 import '../api/friends_api.dart';
 import '../api/messages_api.dart';
+import '../api/sync_app.dart';
 import '../depot.dart';
+import '../hors_ligne.dart';
 import '../modeles.dart';
 import '../non_lus.dart';
 import '../theme.dart';
@@ -159,9 +160,13 @@ class _PotesServeurState extends State<_PotesServeur> {
       _erreur = null;
     });
     try {
+      // Sync globale en parallèle (lieux / fil / avis) + potes.
+      final sync = SyncScope.lire(context);
+      final globale = sync?.actualiser().then((_) {}, onError: (_) {});
       final amis = await widget.api.friends.lister();
       final demandes = await widget.api.friends.demandesRecues();
       final code = await widget.api.friends.codeInvitation();
+      await globale;
       if (!mounted) return;
       setState(() {
         _amis = amis;
@@ -172,7 +177,7 @@ class _PotesServeurState extends State<_PotesServeur> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Réseau indisponible';
+        _erreur = texteErreur(e, ZoneReseau.potes);
         _chargement = false;
       });
     }
@@ -214,7 +219,7 @@ class _PotesServeurState extends State<_PotesServeur> {
       }
     } catch (e) {
       if (mounted) {
-        dire(context, e is ApiException ? e.message : 'Échec');
+        dire(context, texteErreur(e, ZoneReseau.potes, repli: 'Échec'));
       }
     }
   }
@@ -225,7 +230,7 @@ class _PotesServeurState extends State<_PotesServeur> {
       await _charger();
     } catch (e) {
       if (mounted) {
-        dire(context, e is ApiException ? e.message : 'Échec');
+        dire(context, texteErreur(e, ZoneReseau.potes, repli: 'Échec'));
       }
     }
   }
@@ -300,14 +305,70 @@ class _PotesServeurState extends State<_PotesServeur> {
                 padding: EdgeInsets.all(24),
                 child: Center(child: CircularProgressIndicator()),
               ),
-            if (_erreur != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  _erreur!,
-                  style: outfit(color: Colors.red.shade700),
+            if (_erreur != null) ...[
+              const SizedBox(height: 10),
+              Material(
+                color: Couleurs.jaune,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: const BoxDecoration(
+                              color: Couleurs.nuit,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.wifi_off_rounded,
+                              color: Couleurs.citron,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Potes en pause',
+                                  style: sticker(18),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _erreur!,
+                                  style: outfit(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _chargement ? null : _charger,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Couleurs.nuit,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Réessayer'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ],
             if (_demandes != null && _demandes!.isNotEmpty) ...[
               const SizedBox(height: 14),
               Text('Demandes', style: Theme.of(context).textTheme.titleLarge),

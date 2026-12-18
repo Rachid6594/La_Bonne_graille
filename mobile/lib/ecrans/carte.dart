@@ -10,10 +10,11 @@ import 'package:geolocator/geolocator.dart';
 import '../api/api.dart';
 import '../api/categories_api.dart';
 import '../api/places_api.dart';
-import '../api/sync.dart';
+import '../api/sync_app.dart';
 import '../carte_cache.dart';
 import '../carte_pins.dart';
 import '../depot.dart';
+import '../hors_ligne.dart';
 import '../itineraire.dart';
 import '../modeles.dart';
 import '../reseau.dart';
@@ -68,6 +69,7 @@ class _CartePageState extends State<CartePage> {
   String? _imageMoiId;
   ml.Symbol? _symboleMoi;
   LatLng? _maPos;
+  SyncApp? _sync;
 
   /// Dernier rechargement réussi des lieux.
   DateTime? _dernierSync;
@@ -122,6 +124,25 @@ class _CartePageState extends State<CartePage> {
     } else {
       _enLigne = false;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final sync = SyncScope.lire(context);
+      if (sync == null) return;
+      _sync = sync;
+      sync.addListener(_surSync);
+      _appliquerCategories(sync);
+    });
+  }
+
+  void _surSync() {
+    final sync = _sync;
+    if (sync == null || !mounted || sync.enCours) return;
+    _appliquerCategories(sync);
+    if (_stylePret) unawaited(_majCercles());
+  }
+
+  void _appliquerCategories(SyncApp sync) {
+    if (sync.categories.isEmpty) return;
+    setState(() => _categories = List<CategorieApi>.of(sync.categories));
   }
 
   Future<void> _appliquerReseau(bool ok) async {
@@ -147,37 +168,33 @@ class _CartePageState extends State<CartePage> {
   }
 
   Future<void> _syncLieux({bool direOk = false}) async {
-    final api = ApiScope.lire(context);
-    if (api == null || !mounted) return;
+    final sync = _sync ?? SyncScope.lire(context);
+    if (sync == null || !mounted) return;
     final depot = Graille.lire(context);
     try {
-      final cats = await api.categories.lister();
-      final coins = await synchroniserLieux(api, depot);
       unawaited(_chargerIconeMoi());
+      await sync.actualiser();
       if (!mounted) return;
       _dernierSync = DateTime.now();
-      if (cats.isNotEmpty) {
-        setState(() => _categories = cats);
-      }
-      if (coins.isEmpty) {
-        if (direOk) dire(context, 'API joignable, aucun lieu publié');
-        await _majCercles();
-        return;
-      }
+      _appliquerCategories(sync);
       // La fiche ouverte reste ouverte, sauf si le lieu n'est plus sur la carte.
       if (_choisi != null && depot.coin(_choisi!) == null) {
         setState(() => _choisi = null);
       }
       await _majCercles();
       if (direOk && mounted) {
+        final n = depot.tousLesCoins.length;
+        final cats = _categories.length;
         dire(
           context,
-          '${coins.length} lieu${coins.length > 1 ? 'x' : ''} · ${cats.length} catégories',
+          n == 0
+              ? 'API joignable, aucun lieu publié'
+              : 'Tout à jour · $n lieu${n > 1 ? 'x' : ''} · $cats catégories',
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (direOk && mounted) {
-        dire(context, 'Lieux API injoignables');
+        dire(context, texteErreur(e, ZoneReseau.carte));
       }
     }
   }
@@ -189,7 +206,7 @@ class _CartePageState extends State<CartePage> {
     if (ok) {
       await _syncLieux(direOk: true);
     } else {
-      dire(context, 'Toujours hors ligne');
+      dire(context, messageHorsLigne(ZoneReseau.carte));
     }
   }
 
@@ -205,7 +222,7 @@ class _CartePageState extends State<CartePage> {
       if (!mounted) return;
       if (!ok) {
         setState(() => _enLigne = false);
-        dire(context, 'Hors ligne');
+        dire(context, messageHorsLigne(ZoneReseau.carte));
         return;
       }
       if (!_enLigne) {
@@ -239,6 +256,7 @@ class _CartePageState extends State<CartePage> {
 
   @override
   void dispose() {
+    _sync?.removeListener(_surSync);
     _reseau?.cancel();
     _gps?.cancel();
     _ctrl = null;
@@ -1180,11 +1198,12 @@ class _OngletCat extends StatelessWidget {
                   if (iconUrl != null && iconUrl!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
-                      child: Image.network(
-                        iconUrl!,
+                      child: IconeCachee(
+                        url: iconUrl!,
                         width: 18,
                         height: 18,
-                        errorBuilder: (_, _, _) => Icon(
+                        color: fg,
+                        fallback: Icon(
                           Icons.restaurant,
                           size: 16,
                           color: fg,

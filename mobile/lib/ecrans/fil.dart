@@ -6,7 +6,9 @@ import '../anim.dart';
 import '../api/api.dart';
 import '../api/offers_api.dart';
 import '../api/sync.dart';
+import '../api/sync_app.dart';
 import '../depot.dart';
+import '../hors_ligne.dart';
 import '../modeles.dart';
 import '../reseau.dart';
 import '../theme.dart';
@@ -27,52 +29,60 @@ enum _FiltreBonPlan { tous, rabais, finissant }
 class _FilPageState extends State<FilPage> {
   List<BonPlan> _offres = [];
   _FiltreBonPlan _filtre = _FiltreBonPlan.tous;
+  SyncApp? _sync;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_chargerOffres());
-      final api = ApiScope.lire(context);
-      if (api != null) unawaited(_syncAvis(api));
+      final sync = SyncScope.lire(context);
+      if (sync == null) return;
+      _sync = sync;
+      sync.addListener(_surSync);
+      _appliquerOffres(sync);
+      if (sync.derniereFois == null) {
+        unawaited(sync.actualiser().then((_) {}, onError: (_) {}));
+      }
     });
   }
 
-  Future<void> _chargerOffres() async {
-    final api = ApiScope.lire(context);
-    if (api == null) return;
-    try {
-      final liste = await api.offers.lister();
-      if (mounted) setState(() => _offres = liste);
-    } catch (_) {}
+  @override
+  void dispose() {
+    _sync?.removeListener(_surSync);
+    super.dispose();
   }
 
-  Future<void> _syncAvis(Api api) async {
-    final depot = Graille.lire(context);
-    await synchroniserCompte(api, depot);
-    await synchroniserAvisLieux(api, depot);
+  void _surSync() {
+    final sync = _sync;
+    if (sync != null && mounted) _appliquerOffres(sync);
+  }
+
+  void _appliquerOffres(SyncApp sync) {
+    setState(() => _offres = List<BonPlan>.of(sync.offres));
   }
 
   Future<void> _actualiser() async {
     final ok = await aDuReseau();
     if (!mounted) return;
     if (!ok) {
-      dire(context, 'Hors ligne');
+      dire(context, messageHorsLigne(ZoneReseau.fil));
       return;
     }
-    final api = ApiScope.lire(context);
-    if (api == null) {
+    final sync = SyncScope.lire(context);
+    if (sync == null) {
       dire(context, 'Pas de session API');
       return;
     }
     try {
-      await synchroniserLieux(api, Graille.lire(context));
-      if (!mounted) return;
-      await _chargerOffres();
-      await _syncAvis(api);
-      if (mounted) dire(context, 'Fil à jour');
-    } catch (_) {
-      if (mounted) dire(context, 'Impossible de rafraîchir');
+      await sync.actualiser();
+      if (mounted) dire(context, 'Tout est à jour');
+    } catch (e) {
+      if (mounted) {
+        dire(
+          context,
+          texteErreur(e, ZoneReseau.fil, repli: 'Impossible de rafraîchir'),
+        );
+      }
     }
   }
 

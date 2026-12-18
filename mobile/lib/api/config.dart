@@ -1,10 +1,10 @@
 /// URL de base du backend Django (sans slash final).
 ///
-/// Override : `--dart-define=API_BASE=http://IP:8000`
-/// Défaut LAN (build téléphone) : Wi‑Fi machine de dev.
+/// Override : `--dart-define=API_BASE=https://…`
+/// Défaut : API déployée (sslip.io).
 const String apiBaseUrl = String.fromEnvironment(
   'API_BASE',
-  defaultValue: 'http://192.168.11.101:8000',
+  defaultValue: 'https://graillemap.102.204.24.68.sslip.io',
 );
 
 /// Nom présenté aux services OpenStreetMap (Nominatim, routage) : leurs règles

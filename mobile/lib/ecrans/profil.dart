@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../anim.dart';
 import '../api/api.dart';
-import '../api/client.dart';
 import '../api/sync.dart';
 import '../depot.dart';
+import '../hors_ligne.dart';
 import '../modeles.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -32,12 +32,16 @@ class ProfilPage extends StatelessWidget {
         );
         if (context.mounted) dire(context, 'Pseudo mis à jour');
         return;
-      } on ApiException catch (e) {
-        if (context.mounted) dire(context, e.message);
-        return;
-      } catch (_) {
+      } catch (e) {
         if (context.mounted) {
-          dire(context, 'Impossible de mettre à jour le pseudo');
+          dire(
+            context,
+            texteErreur(
+              e,
+              ZoneReseau.profil,
+              repli: 'Impossible de mettre à jour le pseudo',
+            ),
+          );
         }
         return;
       }
@@ -283,7 +287,11 @@ class _CompteServeurState extends State<_CompteServeur> {
       if (mounted) dire(context, 'Connecté.');
     } catch (e) {
       setState(() {
-        _erreur = e is ApiException ? e.message : 'Connexion impossible';
+        _erreur = texteErreur(
+          e,
+          ZoneReseau.profil,
+          repli: 'Connexion impossible',
+        );
       });
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -362,7 +370,10 @@ class _CompteServeurState extends State<_CompteServeur> {
       );
     } catch (e) {
       if (mounted) {
-        dire(context, e is ApiException ? e.message : 'Envoi impossible, réessaie');
+        dire(
+          context,
+          texteErreur(e, ZoneReseau.profil, repli: 'Envoi impossible, réessaie'),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -401,7 +412,14 @@ class _CompteServeurState extends State<_CompteServeur> {
       if (mounted) dire(context, "Compte supprimé. Merci d'avoir graillé avec nous.");
     } catch (e) {
       if (mounted) {
-        dire(context, e is ApiException ? e.message : 'Suppression impossible, réessaie');
+        dire(
+          context,
+          texteErreur(
+            e,
+            ZoneReseau.profil,
+            repli: 'Suppression impossible, réessaie',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);

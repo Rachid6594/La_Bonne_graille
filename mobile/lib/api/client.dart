@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -12,6 +14,39 @@ class ApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// Pas de route jusqu’au serveur (Wi‑Fi / data / timeout).
+class ReseauException extends ApiException {
+  ReseauException([super.message = 'Réseau indisponible']);
+}
+
+bool estErreurReseau(Object e) {
+  if (e is ReseauException) return true;
+  if (e is SocketException || e is TimeoutException || e is HandshakeException) {
+    return true;
+  }
+  if (e is http.ClientException) return true;
+  if (e is OSError) return true;
+  final s = e.toString().toLowerCase();
+  return s.contains('socket') ||
+      s.contains('failed host lookup') ||
+      s.contains('connection refused') ||
+      s.contains('connection reset') ||
+      s.contains('network is unreachable') ||
+      s.contains('timed out') ||
+      s.contains('timeout') ||
+      s.contains('software caused connection abort');
+}
+
+Future<T> _garderReseau<T>(Future<T> Function() action) async {
+  try {
+    return await action();
+  } catch (e) {
+    if (e is ApiException) rethrow;
+    if (estErreurReseau(e)) throw ReseauException();
+    rethrow;
+  }
 }
 
 class MultipartFichier {
@@ -174,22 +209,27 @@ class ApiClient {
       return http.Response.fromStream(streamed);
     }
 
-    var res = await once();
-    if (auth && res.statusCode == 401 && session.refresh != null) {
-      if (await _refresh()) res = await once();
-    }
+    return _garderReseau(() async {
+      var res = await once();
+      if (auth && res.statusCode == 401 && session.refresh != null) {
+        if (await _refresh()) res = await once();
+      }
 
-    dynamic decoded;
-    if (res.body.isNotEmpty) {
-      decoded = jsonDecode(res.body);
-    }
-    if (res.statusCode >= 400) {
-      final map =
-          decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      throw ApiException(_messageErreur(map, res.statusCode), status: res.statusCode);
-    }
-    if (decoded is Map<String, dynamic>) return decoded;
-    return {};
+      dynamic decoded;
+      if (res.body.isNotEmpty) {
+        decoded = jsonDecode(res.body);
+      }
+      if (res.statusCode >= 400) {
+        final map =
+            decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+        throw ApiException(
+          _messageErreur(map, res.statusCode),
+          status: res.statusCode,
+        );
+      }
+      if (decoded is Map<String, dynamic>) return decoded;
+      return {};
+    });
   }
 
   Future<dynamic> _json(
@@ -199,7 +239,7 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = false,
     bool accepterVide = false,
-  }) async {
+  }) {
     Future<http.Response> once() async {
       final headers = <String, String>{
         'Accept': 'application/json',
@@ -228,25 +268,31 @@ class ApiClient {
       }
     }
 
-    var res = await once();
-    if (auth && res.statusCode == 401 && session.refresh != null) {
-      if (await _refresh()) res = await once();
-    }
+    return _garderReseau(() async {
+      var res = await once();
+      if (auth && res.statusCode == 401 && session.refresh != null) {
+        if (await _refresh()) res = await once();
+      }
 
-    if (res.statusCode == 204 || (accepterVide && res.body.isEmpty)) {
-      return null;
-    }
+      if (res.statusCode == 204 || (accepterVide && res.body.isEmpty)) {
+        return null;
+      }
 
-    dynamic decoded;
-    if (res.body.isNotEmpty) {
-      decoded = jsonDecode(res.body);
-    }
+      dynamic decoded;
+      if (res.body.isNotEmpty) {
+        decoded = jsonDecode(res.body);
+      }
 
-    if (res.statusCode >= 400) {
-      final map = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      throw ApiException(_messageErreur(map, res.statusCode), status: res.statusCode);
-    }
-    return decoded;
+      if (res.statusCode >= 400) {
+        final map =
+            decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+        throw ApiException(
+          _messageErreur(map, res.statusCode),
+          status: res.statusCode,
+        );
+      }
+      return decoded;
+    });
   }
 
   Future<bool> _refresh() {

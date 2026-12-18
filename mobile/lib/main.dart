@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'anim.dart';
 import 'api/api.dart';
-import 'api/sync.dart';
+import 'api/sync_app.dart';
 import 'carte_cache.dart';
 import 'depot.dart';
 import 'ecrans/avis.dart';
@@ -24,14 +24,22 @@ Future<void> main() async {
   await preparerCacheCarte();
   final depot = await Depot.ouvrir();
   final api = await Api.ouvrir();
+  final sync = SyncApp(api: api, depot: depot);
   depot.addListener(() => Natif.majWidget(depot));
-  runApp(GrailleApp(depot: depot, api: api, nonLus: NonLus(api)));
+  runApp(
+    GrailleApp(
+      depot: depot,
+      api: api,
+      sync: sync,
+      nonLus: NonLus(api),
+    ),
+  );
   await Natif.majWidget(depot);
   // Pack tuiles Ouaga en arrière-plan (ne bloque pas le démarrage).
   unawaited(assurerPackOuaga());
-  // Sync lieux en arrière-plan (échoue silencieusement hors ligne).
+  // Sync globale en arrière-plan (échoue silencieusement hors ligne).
   try {
-    await synchroniserLieux(api, depot);
+    await sync.actualiser();
   } catch (_) {}
   if (api.session.connecte &&
       api.session.userUuid != null &&
@@ -41,8 +49,6 @@ Future<void> main() async {
         uuid: api.session.userUuid!,
         pseudo: api.session.pseudo!,
       );
-      await synchroniserCompte(api, depot);
-      await synchroniserAvisLieux(api, depot);
     } catch (_) {}
   }
 }
@@ -52,12 +58,14 @@ class GrailleApp extends StatelessWidget {
     super.key,
     required this.depot,
     this.api,
+    this.sync,
     this.nonLus,
     this.tuiles = true,
   });
 
   final Depot depot;
   final Api? api;
+  final SyncApp? sync;
   final NonLus? nonLus;
 
   /// Désactivé dans les tests, qui n'ont pas de réseau.
@@ -74,7 +82,12 @@ class GrailleApp extends StatelessWidget {
     if (nonLus != null) {
       app = NonLusScope(nonLus: nonLus!, child: app);
     }
-    if (api != null) {
+    if (api != null && sync != null) {
+      app = ApiScope(
+        api: api!,
+        child: SyncScope(sync: sync!, child: app),
+      );
+    } else if (api != null) {
       app = ApiScope(api: api!, child: app);
     }
     return Graille(depot: depot, child: app);

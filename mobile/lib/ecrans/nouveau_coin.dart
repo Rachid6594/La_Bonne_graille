@@ -6,11 +6,11 @@ import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
 import '../api/api.dart';
 import '../api/categories_api.dart';
-import '../api/client.dart';
 import '../api/places_api.dart';
 import '../carte_cache.dart';
 import '../depot.dart';
 import '../geocode.dart';
+import '../hors_ligne.dart';
 import '../itineraire.dart';
 import '../modeles.dart';
 import '../theme.dart';
@@ -255,14 +255,17 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
       );
       if (!mounted) return;
       Navigator.pop(context, c);
-    } on ApiException catch (e) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _envoi = false);
-      dire(context, e.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _envoi = false);
-      dire(context, 'Envoi impossible · réessaie');
+      dire(
+        context,
+        texteErreur(
+          e,
+          ZoneReseau.nouveauCoin,
+          repli: 'Envoi impossible · réessaie',
+        ),
+      );
     }
   }
 

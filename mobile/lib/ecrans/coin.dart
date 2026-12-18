@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api/api.dart';
-import '../api/client.dart';
 import '../api/sync.dart';
 import '../depot.dart';
+import '../hors_ligne.dart';
 import '../modeles.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -106,14 +106,13 @@ class _CoinPageState extends State<CoinPage> {
         _photoEnvoi = false;
       });
       dire(context, 'Photo ajoutée');
-    } on ApiException catch (e) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _photoEnvoi = false);
-      dire(context, e.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _photoEnvoi = false);
-      dire(context, 'Photo impossible à envoyer');
+      dire(
+        context,
+        texteErreur(e, ZoneReseau.photo, repli: 'Photo impossible à envoyer'),
+      );
     }
   }
 

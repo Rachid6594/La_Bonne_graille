@@ -1,7 +1,7 @@
 import '../depot.dart';
+import '../hors_ligne.dart';
 import '../modeles.dart';
 import 'api.dart';
-import 'client.dart';
 import 'reviews_api.dart';
 
 /// Toggle local + API. Retourne un message d'erreur éventuel.
@@ -19,12 +19,9 @@ Future<String?> basculerFavoriApi(Api? api, Depot depot, String placeId) async {
       await api.places.ajouterFavori(placeId);
     }
     return null;
-  } on ApiException catch (e) {
+  } catch (e) {
     await depot.basculerGarde(placeId);
-    return e.message;
-  } catch (_) {
-    await depot.basculerGarde(placeId);
-    return 'Favori non synchronisé';
+    return texteErreur(e, ZoneReseau.favori, repli: 'Favori non synchronisé');
   }
 }
 
@@ -71,12 +68,13 @@ Future<String?> basculerFaimApi(Api? api, Depot depot, String avisId) async {
     final r = await api.reviews.faim(avisId, faim: faim);
     await depot.definirFaim(avisId, r.total, r.moi);
     return null;
-  } on ApiException catch (e) {
+  } catch (e) {
     await depot.definirFaim(avisId, avant.nb, avant.moi);
-    return e.message;
-  } catch (_) {
-    await depot.definirFaim(avisId, avant.nb, avant.moi);
-    return 'Pas de réseau, réessaie plus tard';
+    return texteErreur(
+      e,
+      ZoneReseau.generique,
+      repli: 'Pas de réseau, réessaie plus tard',
+    );
   }
 }
 
@@ -95,10 +93,12 @@ Future<String?> signalerAffluenceApi(
   try {
     await api.places.signalerAffluence(coinId, affluence);
     return null;
-  } on ApiException catch (e) {
-    return e.message;
-  } catch (_) {
-    return 'Pas de réseau : gardé sur ton téléphone';
+  } catch (e) {
+    return texteErreur(
+      e,
+      ZoneReseau.generique,
+      repli: 'Pas de réseau : gardé sur ton téléphone',
+    );
   }
 }
 
