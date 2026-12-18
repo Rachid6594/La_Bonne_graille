@@ -104,12 +104,15 @@ Champs d'un lieu dans la liste :
   "id": "...", "slug": "garba-de-tantie-awa", "name": "Garba de Tantie Awa", "description": "...",
   "latitude": 12.3714, "longitude": -1.5197, "district": "Gounghin", "city": "Ouagadougou",
   "price_level": 1, "price_label": "Petit prix", "average_rating": 4.5, "review_count": 12,
-  "primary_category": {"slug": "garba", "name": "Garba", "icon_url": "https://graillemap.example/static/icons/categories/poisson.svg", "color": "#2A9D8F", "is_primary": true},
+  "primary_category": {"slug": "garba", "name": "Garba", "icon_url": "https://graillemap.example/static/icons/categories/poisson.svg", "color": "#2A9D8F", "image_url": "http://.../media/categories/....jpg", "is_primary": true},
   "cover_url": "http://.../media/places/.../photo.jpg",
   "distance_m": 230,
   "crowd_level": "BUSY", "crowd_reported_at": "2026-12-17T20:15:00Z"
 }
 ```
+
+`primary_category.image_url` : image de l'accueil de la catégorie, envoyée depuis le backoffice (`null` sans image).
+À montrer quand le lieu n'a pas encore de photo (`cover_url` vide), à la place du dessin intégré à l'appli.
 
 `crowd_level` et `crowd_reported_at` : dernière affluence signalée sur place, `null` au bout de deux heures
 (`CROWD_REPORT_HOURS`). Chaque personne n'a qu'un signalement par lieu : le nouveau remplace l'ancien.

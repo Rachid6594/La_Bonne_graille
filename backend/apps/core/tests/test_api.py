@@ -1,4 +1,5 @@
 from django.contrib.gis.geos import Point
+from django.core.files.base import ContentFile
 from django.test import override_settings
 from django.urls import reverse
 
@@ -225,6 +226,30 @@ class PlaceWriteApiTests(ApiTestCase):
 
         self.assertEqual([(p['name'], p['status']) for p in response.data['results']], [('À moi', 'PENDING')])
 
+
+
+class CategoryImageApiTests(TempMediaMixin, ApiTestCase):
+    """L'image de l'accueil d'une catégorie suit chaque lieu, pour l'appli."""
+
+    def test_place_carries_its_category_image(self):
+        porc = make_category('porc')
+        porc.image.save('porc.jpg', ContentFile(image_bytes()), save=True)
+        place = make_place()
+        link(place, porc, primary=True)
+
+        listed = self.client.get(reverse('core:place-list')).data[0]['primary_category']
+        detail = self.client.get(reverse('core:place-detail', args=[place.pk])).data
+
+        self.assertTrue(listed['image_url'].startswith('http://testserver/media/categories/'))
+        self.assertEqual(detail['categories'][0]['image_url'], listed['image_url'])
+
+    def test_no_image_gives_null(self):
+        place = make_place()
+        link(place, make_category('garba'), primary=True)
+
+        listed = self.client.get(reverse('core:place-list')).data[0]['primary_category']
+
+        self.assertIsNone(listed['image_url'])
 
 class PlacePhotoApiTests(TempMediaMixin, ApiTestCase):
     def setUp(self):

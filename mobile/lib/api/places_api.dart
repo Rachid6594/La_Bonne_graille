@@ -165,6 +165,7 @@ class PlacesApi {
     String? nomCat;
     String? iconUrl;
     String? color;
+    String? image;
     String? unite;
     List<String>? criteres;
     List<String>? verdicts;
@@ -173,6 +174,7 @@ class PlacesApi {
       nomCat = cat['name']?.toString();
       iconUrl = cat['icon_url']?.toString();
       color = cat['color']?.toString();
+      image = cat['image_url']?.toString();
       unite = cat['rating_unit']?.toString();
       if (cat['rating_criteria'] is List) {
         criteres = [
@@ -205,6 +207,8 @@ class PlacesApi {
       categorieIconUrl:
           iconUrl == null || iconUrl.isEmpty ? null : normaliserUrlMedia(iconUrl),
       categorieCouleur: color,
+      categorieImageUrl:
+          image == null || image.isEmpty ? null : normaliserUrlMedia(image),
       noteUnite: (unite == null || unite.isEmpty) ? null : unite,
       noteCriteres: criteres == null || criteres.isEmpty ? null : criteres,
       noteVerdicts: verdicts == null || verdicts.length != 5 ? null : verdicts,

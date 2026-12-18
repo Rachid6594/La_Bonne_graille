@@ -1278,7 +1278,11 @@ class _Fiche extends StatelessWidget {
                 child: SizedBox(
                   width: 48,
                   height: 48,
-                  child: Visuel(univers: coin.sonUnivers, photo: photo),
+                  child: Visuel(
+                    univers: coin.sonUnivers,
+                    photo: photo,
+                    illustration: coin.categorieImageUrl,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),

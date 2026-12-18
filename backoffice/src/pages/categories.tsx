@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 import { CategoryIcon } from '@/components/category-icon'
@@ -109,6 +109,14 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
   // Texte tel qu'il est tapé : le découper à chaque touche effaçait la virgule et l'espace en fin de saisie.
   const [criteria, setCriteria] = useState(draft.rating_criteria.join(', '))
   const [image, setImage] = useState<File | null>(null)
+  const [removeImage, setRemoveImage] = useState(false)
+  // Changer la clé vide le champ fichier quand on retire l'image choisie.
+  const [imageInputKey, setImageInputKey] = useState(0)
+  const imagePreview = useMemo(() => (image ? URL.createObjectURL(image) : null), [image])
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview)
+  }, [imagePreview])
+  const shownImage = imagePreview ?? (removeImage ? null : category?.image_url ?? null)
   const [iconFile, setIconFile] = useState<File | null>(null)
   const [removeIconFile, setRemoveIconFile] = useState(false)
   const [errors, setErrors] = useState<ApiError | null>(null)
@@ -123,6 +131,7 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
         ? await api.patch<AdminCategory>(`/api/admin/categories/${category.id}/`, body)
         : await api.post<AdminCategory>('/api/admin/categories/', body)
       if (image) await api.upload(`/api/admin/categories/${saved.id}/image/`, image)
+      else if (removeImage && category?.image_url) await api.delete(`/api/admin/categories/${saved.id}/image/`)
       if (iconFile) await api.upload(`/api/admin/categories/${saved.id}/icon/`, iconFile, 'icon_file')
       else if (removeIconFile) await api.delete(`/api/admin/categories/${saved.id}/icon/`)
       return saved
@@ -224,8 +233,47 @@ function CategoryDialog({ category, open, onClose }: { category: AdminCategory |
             {fieldError('icon_file')}
           </div>
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="cat-image">Image de l'accueil {category?.image_url && '(remplace l\'actuelle)'}</Label>
-            <Input id="cat-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
+            <Label htmlFor="cat-image">Image de l'accueil</Label>
+            <p className="text-xs text-muted-foreground">
+              L'appli la montre quand un lieu de cette catégorie n'a pas encore de photo. Sans image, elle garde son dessin.
+            </p>
+            {shownImage && (
+              <img
+                src={shownImage}
+                alt="Aperçu de l'image de l'accueil"
+                className="aspect-[3/2] w-full rounded-lg border object-cover"
+              />
+            )}
+            <div className="flex items-center gap-2">
+              <Input
+                key={imageInputKey}
+                id="cat-image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  setImage(e.target.files?.[0] ?? null)
+                  setRemoveImage(false)
+                }}
+              />
+              {shownImage && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setImage(null)
+                    setImageInputKey((key) => key + 1)
+                    setRemoveImage(true)
+                  }}
+                >
+                  <Trash2Icon /> Retirer
+                </Button>
+              )}
+            </div>
+            {removeImage && category?.image_url && (
+              <p className="text-xs text-muted-foreground">L'image partira à l'enregistrement.</p>
+            )}
+            {fieldError('image')}
           </div>
           <div className="sm:col-span-2 border-t pt-4">
             <p className="mb-3 text-sm font-medium">Notation dans l'appli</p>
@@ -440,6 +488,7 @@ export function CategoriesPage() {
               <Checkbox aria-label="Tout sélectionner" {...selection.all} />
             </TableHead>
             <TableHead>Icône</TableHead>
+            <TableHead>Image</TableHead>
             <TableHead>Nom</TableHead>
             <TableHead>Identifiant</TableHead>
             <TableHead className="text-right">Lieux publiés</TableHead>
@@ -464,6 +513,18 @@ export function CategoriesPage() {
               </TableCell>
               <TableCell>
                 <CategoryIcon url={category.icon_url} color={category.color} className={cn(!category.is_active && 'opacity-50 grayscale')} />
+              </TableCell>
+              <TableCell>
+                {category.image_url ? (
+                  <img
+                    src={category.image_url}
+                    alt=""
+                    loading="lazy"
+                    className={cn('h-9 w-14 rounded-md border object-cover', !category.is_active && 'opacity-50 grayscale')}
+                  />
+                ) : (
+                  <span className="text-xs text-muted-foreground">Dessin de l'appli</span>
+                )}
               </TableCell>
               <TableCell className="font-medium">{category.name}</TableCell>
               <TableCell className="text-muted-foreground">{category.slug}</TableCell>
@@ -498,7 +559,7 @@ export function CategoriesPage() {
               </TableCell>
             </TableRow>
           ))}
-          {!isLoading && categories.length === 0 && <EmptyRow colSpan={8}>Aucune catégorie. Crée la première.</EmptyRow>}
+          {!isLoading && categories.length === 0 && <EmptyRow colSpan={9}>Aucune catégorie. Crée la première.</EmptyRow>}
         </TableBody>
       </Table>
       {selection.count > 0 && (

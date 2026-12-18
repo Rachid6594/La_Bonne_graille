@@ -185,6 +185,7 @@ class _CoinPageState extends State<CoinPage> {
                             photo: _photosLieu.firstOrNull ??
                                 coin.coverUrl ??
                                 photos.firstOrNull?.photo,
+                            illustration: coin.categorieImageUrl,
                           ),
                         ),
                       ),

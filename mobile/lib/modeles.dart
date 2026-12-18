@@ -161,6 +161,7 @@ class Coin {
     this.categorieSlug,
     this.categorieIconUrl,
     this.categorieCouleur,
+    this.categorieImageUrl,
     this.noteUnite,
     this.noteCriteres,
     this.noteVerdicts,
@@ -184,6 +185,7 @@ class Coin {
     categorieSlug: j['categorie'] as String?,
     categorieIconUrl: j['categorieIcon'] as String?,
     categorieCouleur: j['categorieCouleur'] as String?,
+    categorieImageUrl: j['categorieImage'] as String?,
     noteUnite: j['noteUnite'] as String?,
     noteCriteres: (j['noteCriteres'] as List?)
         ?.map((e) => e.toString())
@@ -213,6 +215,10 @@ class Coin {
   final String? categorieSlug;
   final String? categorieIconUrl;
   final String? categorieCouleur;
+
+  /// Image de l'accueil de la catégorie (backoffice), montrée quand le lieu
+  /// n'a pas de photo. Sinon, le dessin de l'univers.
+  final String? categorieImageUrl;
 
   /// Thème de notation (back) : unité, critères, verdicts.
   final String? noteUnite;
@@ -264,6 +270,7 @@ class Coin {
     categorieSlug: categorieSlug,
     categorieIconUrl: categorieIconUrl,
     categorieCouleur: categorieCouleur,
+    categorieImageUrl: categorieImageUrl,
     noteUnite: noteUnite,
     noteCriteres: noteCriteres,
     noteVerdicts: noteVerdicts,
@@ -285,6 +292,7 @@ class Coin {
     'categorie': categorieSlug,
     'categorieIcon': categorieIconUrl,
     'categorieCouleur': categorieCouleur,
+    'categorieImage': categorieImageUrl,
     'noteUnite': noteUnite,
     'noteCriteres': noteCriteres,
     'noteVerdicts': noteVerdicts,

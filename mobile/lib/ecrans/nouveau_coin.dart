@@ -225,6 +225,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
         categorieIconUrl: serveur.categorieIconUrl ?? cat.iconUrl,
         categorieCouleur: serveur.categorieCouleur ??
             '#${cat.couleur.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+        categorieImageUrl: serveur.categorieImageUrl ?? cat.imageUrl,
         noteUnite: serveur.noteUnite ??
             (cat.unite.isNotEmpty ? cat.unite : null),
         noteCriteres: serveur.noteCriteres ??

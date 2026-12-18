@@ -113,12 +113,24 @@ class Avatar extends StatelessWidget {
   );
 }
 
-/// Photo de l'avis, ou illustration de l'univers s'il n'y en a pas.
+/// Photo de l'avis ou du lieu. Sans photo : l'image de la catégorie choisie
+/// dans le backoffice, et à défaut (ou hors ligne) le dessin de l'univers.
 class Visuel extends StatelessWidget {
-  const Visuel({super.key, required this.univers, this.photo});
+  const Visuel({
+    super.key,
+    required this.univers,
+    this.photo,
+    this.illustration,
+  });
 
   final Univers univers;
   final String? photo;
+
+  /// Image de l'accueil de la catégorie ([Coin.categorieImageUrl]).
+  final String? illustration;
+
+  static bool _enLigne(String? url) =>
+      url != null && (url.startsWith('http://') || url.startsWith('https://'));
 
   @override
   Widget build(BuildContext context) {
@@ -130,23 +142,36 @@ class Visuel extends StatelessWidget {
         ),
       ),
     );
-    if (photo == null) return dessin;
-    if (photo!.startsWith('http://') || photo!.startsWith('https://')) {
+    final sansPhoto = _enLigne(illustration)
+        ? ColoredBox(
+            color: univers.fondPlat,
+            child: Image.network(
+              illustration!,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              errorBuilder: (_, _, _) => dessin,
+            ),
+          )
+        : dessin;
+    final p = photo;
+    if (p == null) return sansPhoto;
+    if (_enLigne(p)) {
       return Image.network(
-        photo!,
+        p,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (_, _, _) => dessin,
+        errorBuilder: (_, _, _) => sansPhoto,
       );
     }
     return Image.memory(
-      base64Decode(photo!),
+      base64Decode(p),
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
       gaplessPlayback: true,
-      errorBuilder: (_, _, _) => dessin,
+      errorBuilder: (_, _, _) => sansPhoto,
     );
   }
 }

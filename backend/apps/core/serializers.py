@@ -113,6 +113,9 @@ class CategoryLinkSerializer(serializers.Serializer):
     name = serializers.CharField(source='category.name')
     icon_url = serializers.SerializerMethodField()
     color = serializers.CharField(source='category.color')
+    image_url = serializers.SerializerMethodField(
+        help_text="Image de l'accueil de la catégorie, à montrer quand le lieu n'a pas de photo",
+    )
     rating_unit = serializers.CharField(source='category.rating_unit')
     rating_criteria = serializers.JSONField(source='category.rating_criteria')
     rating_verdicts = serializers.JSONField(source='category.rating_verdicts')
@@ -120,6 +123,9 @@ class CategoryLinkSerializer(serializers.Serializer):
 
     def get_icon_url(self, link) -> str:
         return absolute_url(_request(self), link.category.icon_url)
+
+    def get_image_url(self, link) -> str | None:
+        return absolute_media_url(_request(self), link.category.image)
 
 
 class PhotoSerializer(serializers.Serializer):

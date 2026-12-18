@@ -199,6 +199,11 @@ class _AvisPageState extends State<AvisPage> {
                         children: [
                           if (_photo != null)
                             Image.memory(_photo!, fit: BoxFit.cover)
+                          else if (coin?.categorieImageUrl != null)
+                            Visuel(
+                              univers: u,
+                              illustration: coin!.categorieImageUrl,
+                            )
                           else
                             ColoredBox(
                               color: const Color(0xFFD8331F),

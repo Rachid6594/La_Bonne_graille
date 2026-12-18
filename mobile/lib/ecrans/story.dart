@@ -131,7 +131,11 @@ class _StoryPageState extends State<StoryPage>
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Visuel(univers: u, photo: a.photo),
+              Visuel(
+                univers: u,
+                photo: a.photo,
+                illustration: c?.categorieImageUrl,
+              ),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
