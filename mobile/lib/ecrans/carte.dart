@@ -508,6 +508,7 @@ class _CartePageState extends State<CartePage> {
       categories: _categories,
       categorieSlug: _categorieSlug,
       position: centre,
+      positionImposee: position != null,
       tuiles: widget.tuiles,
     );
     if (c != null && mounted) {
