@@ -1,0 +1,383 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-23T16:14:55.604683+00:00",
+  "title": "Design System: Graille",
+  "extensions": {
+    "colorMeta": {
+      "citron": {
+        "role": "primary",
+        "displayName": "Citron",
+        "canonical": "#C8F52E",
+        "tonalRamp": [
+          "#343F0D",
+          "#596E11",
+          "#88AB12",
+          "#BFF30C",
+          "#CAEE4F",
+          "#D7ED8C",
+          "#E6F2C0",
+          "#F6FAEB"
+        ]
+      },
+      "bleu": {
+        "role": "primary",
+        "displayName": "Bleu électrique",
+        "canonical": "#2436F5",
+        "tonalRamp": [
+          "#0D113F",
+          "#11196E",
+          "#111EAC",
+          "#0B1FF4",
+          "#4E5CEE",
+          "#8C94EE",
+          "#C0C4F2",
+          "#EBECFA"
+        ]
+      },
+      "braise": {
+        "role": "primary",
+        "displayName": "Braise",
+        "canonical": "#FF6A1F",
+        "tonalRamp": [
+          "#421D0B",
+          "#732F0D",
+          "#B3420A",
+          "#FF5500",
+          "#F68147",
+          "#F2AB87",
+          "#F4D0BD",
+          "#FAF0EA"
+        ]
+      },
+      "rose": {
+        "role": "secondary",
+        "displayName": "Rose groin",
+        "canonical": "#FFAAC4",
+        "tonalRamp": [
+          "#420B1C",
+          "#730D2C",
+          "#B30A3E",
+          "#FF004E",
+          "#F6477C",
+          "#F287A8",
+          "#F4BDCE",
+          "#FAEAEF"
+        ]
+      },
+      "jaune": {
+        "role": "secondary",
+        "displayName": "Jaune",
+        "canonical": "#FFD84A",
+        "tonalRamp": [
+          "#42360B",
+          "#735D0D",
+          "#B38E0A",
+          "#FFC800",
+          "#F6D047",
+          "#F2DB87",
+          "#F4E8BD",
+          "#FAF7EA"
+        ]
+      },
+      "lavande": {
+        "role": "secondary",
+        "displayName": "Lavande",
+        "canonical": "#C9D0FF",
+        "tonalRamp": [
+          "#0B1242",
+          "#0D1A73",
+          "#0A20B3",
+          "#0021FF",
+          "#475DF6",
+          "#8795F2",
+          "#BDC4F4",
+          "#EAECFA"
+        ]
+      },
+      "nuit": {
+        "role": "neutral",
+        "displayName": "Nuit",
+        "canonical": "#170A10",
+        "tonalRamp": [
+          "#311B25",
+          "#542C3E",
+          "#803D5C",
+          "#B24D7C",
+          "#C17C9B",
+          "#D2A8BB",
+          "#E4CED8",
+          "#F5EFF2"
+        ]
+      },
+      "nuit-claire": {
+        "role": "neutral",
+        "displayName": "Nuit claire",
+        "canonical": "#38222C",
+        "tonalRamp": [
+          "#2D2026",
+          "#4C333F",
+          "#734A5C",
+          "#9F607D",
+          "#B4899C",
+          "#CAB0BC",
+          "#DFD2D8",
+          "#F4F0F2"
+        ]
+      },
+      "encre": {
+        "role": "neutral",
+        "displayName": "Encre",
+        "canonical": "#1A0B12",
+        "tonalRamp": [
+          "#311B26",
+          "#542B3E",
+          "#813C5C",
+          "#B34C7C",
+          "#C27B9C",
+          "#D2A7BB",
+          "#E4CED8",
+          "#F6EFF2"
+        ]
+      },
+      "gris": {
+        "role": "neutral",
+        "displayName": "Gris",
+        "canonical": "#6B5560",
+        "tonalRamp": [
+          "#292326",
+          "#463A40",
+          "#68555E",
+          "#8E7180",
+          "#A8949E",
+          "#C3B7BD",
+          "#DCD6D9",
+          "#F3F1F2"
+        ]
+      },
+      "brume": {
+        "role": "neutral",
+        "displayName": "Brume",
+        "canonical": "#F3EEF1",
+        "tonalRamp": [
+          "#2B2227",
+          "#493742",
+          "#6D5061",
+          "#956A84",
+          "#AD8FA1",
+          "#C6B3BF",
+          "#DDD4DA",
+          "#F4F1F3"
+        ]
+      },
+      "blanc": {
+        "role": "neutral",
+        "displayName": "Blanc",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#404040",
+          "#5E5E5E",
+          "#808080",
+          "#9E9E9E",
+          "#BDBDBD",
+          "#D9D9D9",
+          "#F2F2F2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "sticker": {
+        "displayName": "Sticker",
+        "purpose": "Stickers, notes, titres d'écran."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Titre principal d'un écran."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Titres de section."
+      },
+      "title-small": {
+        "displayName": "Title small",
+        "purpose": "Noms de coins dans les listes."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Avis, descriptions, champs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Boutons et libellés."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Onglets, dates, coordonnées."
+      }
+    },
+    "shadows": [
+      {
+        "name": "ombre-sticker",
+        "value": "0 6px 0 rgba(26,11,18,0.16)",
+        "purpose": "Ombre dure décalée sous un élément mis en avant."
+      },
+      {
+        "name": "halo-pin",
+        "value": "0 0 8px rgba(0,0,0,0.35)",
+        "purpose": "Seule ombre floue, sous le pin de la carte."
+      }
+    ],
+    "motion": [
+      {
+        "name": "appui",
+        "value": "scale(.95) 110ms ease-out",
+        "purpose": "Tout ce qui se touche."
+      },
+      {
+        "name": "onglet",
+        "value": "scale(1.15) 260ms easeOutBack",
+        "purpose": "Onglet actif."
+      },
+      {
+        "name": "compteur",
+        "value": "700ms easeOutCubic",
+        "purpose": "Nombres qui montent."
+      },
+      {
+        "name": "reduce-motion",
+        "value": "MediaQuery.disableAnimations",
+        "purpose": "Coupe les animations."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "360px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Sticker",
+      "kind": "custom",
+      "refersTo": "sticker",
+      "description": "Étiquette signature à contour blanc, penchée.",
+      "html": "<span class=\"ds-sticker\">Tu es sur place</span>",
+      "css": ".ds-sticker{display:inline-block;background:#C8F52E;color:#1A0B12;font-family:'Bagel Fat One',cursive;font-size:15px;line-height:1.05;padding:3px 8px;border:2px solid #fff;border-radius:11px;transform:rotate(-4deg);box-shadow:0 0 0 1px #1A0B1214}"
+    },
+    {
+      "name": "Bouton plein",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Action principale d'un écran.",
+      "html": "<button class=\"ds-btn\">Ajouter ce coin ici</button>",
+      "css": ".ds-btn{font-family:'Outfit',sans-serif;background:#2436F5;color:#fff;font-weight:800;font-size:15px;min-height:42px;padding:0 22px;border:none;border-radius:999px;transition:transform .11s}.ds-btn:hover{filter:brightness(1.08)}.ds-btn:focus-visible{outline:3px solid #C8F52E;outline-offset:2px}.ds-btn:active{transform:scale(.95)}"
+    },
+    {
+      "name": "Bouton avis",
+      "kind": "button",
+      "refersTo": "button-avis",
+      "description": "Rond citron au centre de la barre du bas.",
+      "html": "<button class=\"ds-avis\" aria-label=\"Donner un avis\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1A0B12\" stroke-width=\"2\"><path d=\"M4 8h3l2-3h6l2 3h3v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/></svg></button>",
+      "css": ".ds-avis{width:44px;height:44px;border-radius:999px;background:#C8F52E;border:3px solid #2436F5;display:grid;place-items:center;cursor:pointer}.ds-avis:focus-visible{outline:3px solid #1A0B12;outline-offset:2px}.ds-avis:active{transform:scale(.95)}"
+    },
+    {
+      "name": "Bouton rond",
+      "kind": "button",
+      "refersTo": "button-round",
+      "description": "Action secondaire compacte.",
+      "html": "<button class=\"ds-rond\" aria-label=\"Garder\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1A0B12\" stroke-width=\"2\"><path d=\"M6 4h12v16l-6-4-6 4z\"/></svg></button>",
+      "css": ".ds-rond{width:40px;height:40px;border-radius:999px;background:#F3EEF1;border:none;display:grid;place-items:center}.ds-rond:hover{background:#E8DFE4}.ds-rond:focus-visible{outline:3px solid #2436F5}.ds-rond:active{transform:scale(.95)}"
+    },
+    {
+      "name": "Champ",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Champ rempli brume, compact.",
+      "html": "<input class=\"ds-input\" placeholder=\"Colle un lien Google Maps\">",
+      "css": ".ds-input{font-family:'Outfit',sans-serif;background:#F3EEF1;color:#1A0B12;font-size:14px;border:none;border-radius:14px;padding:10px 12px;width:260px}.ds-input:focus-visible{outline:2px solid #2436F5}"
+    },
+    {
+      "name": "Barre du bas (nuit)",
+      "kind": "nav",
+      "refersTo": "nav-bar-night",
+      "description": "Barre du bas sur la Carte.",
+      "html": "<nav class=\"ds-nav\"><span class=\"on\">Carte</span><span>Potes</span><b></b><span>Fil</span><span>Profil</span></nav>",
+      "css": ".ds-nav{font-family:'Outfit',sans-serif;display:flex;align-items:center;justify-content:space-around;height:56px;width:360px;background:#170A10;color:#fff;font-size:12px;font-weight:600}.ds-nav .on{color:#C8F52E;font-weight:800}.ds-nav b{width:44px;height:44px;border-radius:999px;background:#C8F52E;border:3px solid #fff}"
+    },
+    {
+      "name": "Filtre",
+      "kind": "chip",
+      "refersTo": "",
+      "description": "Pastille de filtre, active en couleur.",
+      "html": "<span class=\"ds-chip on\">Tous</span> <span class=\"ds-chip\">Gros rabais</span>",
+      "css": ".ds-chip{font-family:'Outfit',sans-serif;display:inline-block;padding:8px 14px;border-radius:999px;background:#F3EEF1;color:#6B5560;font-size:13px;font-weight:700}.ds-chip.on{background:#C8F52E;color:#1A0B12}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Le maquis en sortie",
+    "overview": "Graille vit à deux heures de la journée. Le jour, c'est le fil : un fond blanc où les coins des potes se collent comme des stickers, en couleurs franches et bords blancs. La nuit, c'est la carte : la ville en bordeaux très sombre, sur laquelle les coins s'allument en citron et en braise comme les ampoules des maquis. L'app bascule de l'une à l'autre selon l'onglet (la barre du bas passe au nuit sur la Carte), et c'est le même monde des deux côtés.\n\nTout est à plat. Rien ne flotte dans une ombre floue : un élément se détache par son contour blanc, sa couleur et, au besoin, une ombre dure décalée comme un autocollant posé. L'interface est dense et serrée pour laisser la place aux photos et aux avis ; la personnalité vient des stickers penchés, de la police Bagel Fat One et des petits rebonds, pas de la décoration.\n\nRejeté : les composants Android par défaut laissés tels quels (fenêtres, barres de titre, rouges Material), les cartes lisses façon app de livraison, les mascottes et dessins façon emoji dans les écrans, les ombres floues, et les blocs sombres posés au milieu du fil blanc.",
+    "keyCharacteristics": [
+      "Deux ambiances, un monde : fil blanc le jour, carte nuit le soir.",
+      "Stickers : contour blanc, légère inclinaison, police ronde et grasse.",
+      "À plat : contours et couleurs, jamais d'ombre floue.",
+      "Dense : petites icônes, petites cartes, marges de 14 px.",
+      "Une couleur par univers (porc rose, garba citron…), donnée par la configuration."
+    ],
+    "rules": [
+      {
+        "name": "The Palette Fermée Rule",
+        "body": "Toute couleur vient de `Couleurs` dans `lib/theme.dart` ou de l'univers. Un `Color(0x…)` ou un `Colors.red` écrit en dur dans un écran est une erreur.",
+        "section": "colors"
+      },
+      {
+        "name": "The Jour et Nuit Rule",
+        "body": "Le nuit appartient à la carte et aux écrans plein écran. On ne pose pas de bloc nuit au milieu d'un écran blanc.",
+        "section": "colors"
+      },
+      {
+        "name": "The Couleur d'Univers Rule",
+        "body": "La couleur d'un coin, de son pin et de ses notes vient de son univers (ou de sa catégorie dans le backoffice), jamais d'une valeur choisie dans l'écran.",
+        "section": "colors"
+      },
+      {
+        "name": "The Deux Voix Rule",
+        "body": "Bagel Fat One parle fort et court (un sticker, une note, un titre) ; Outfit dit tout le reste. Jamais de paragraphe en Bagel Fat One.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plein Soleil Rule",
+        "body": "Pas de texte sous 12 px, et pas de gris sur gris : l'app se lit dehors.",
+        "section": "typography"
+      },
+      {
+        "name": "The Autocollant Rule",
+        "body": "Si un élément doit se détacher, on lui donne un contour blanc ou une ombre dure décalée. Jamais d'ombre floue diffuse pour faire « flotter » une carte.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** prendre toutes les couleurs dans `Couleurs` (`lib/theme.dart`) ou dans l'univers du coin.",
+      "**Do** écrire le texte avec `outfit()` et les stickers avec `sticker()`.",
+      "**Do** détacher un élément par un contour blanc de 2 px ou une ombre dure décalée (`0 6px 0` encre à 16 %).",
+      "**Do** garder des marges de 14 px, des icônes au trait de 18 à 22 px et des cartes compactes.",
+      "**Do** ouvrir la carte en « Braise de nuit », avec la barre du bas en nuit.",
+      "**Do** donner la couleur d'un coin par son univers ou sa catégorie.",
+      "**Do** utiliser une feuille ou un écran stylé Graille (fond blanc ou nuit, titres en Outfit 800 ou Bagel Fat One) pour confirmer une action."
+    ],
+    "donts": [
+      "**Don't** laisser un `AlertDialog`, une `AppBar` ou une `ListTile` Material sans style Graille.",
+      "**Don't** écrire de couleur en dur (`Color(0xFF…)`, `Colors.red.shade700`, `Colors.black54`) dans un écran.",
+      "**Don't** mettre d'ombre floue sous une carte ou un bouton.",
+      "**Don't** poser de bloc nuit au milieu du fil blanc.",
+      "**Don't** utiliser d'emoji, de mascotte ou de dessin cartoon dans les écrans.",
+      "**Don't** afficher de cases vides « Bientôt dispo » : un bloc sans contenu se cache.",
+      "**Don't** écrire de paragraphe en Bagel Fat One ni de texte sous 12 px."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "404d19c0360c0b0150951acebcf517e5ce20d46276302bb7203d1383005ab4fa"
+  }
+}

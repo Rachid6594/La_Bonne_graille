@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
@@ -12,6 +14,7 @@ import '../depot.dart';
 import '../geocode.dart';
 import '../hors_ligne.dart';
 import '../itineraire.dart';
+import '../lien_maps.dart';
 import '../modeles.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -23,6 +26,7 @@ Future<Coin?> ajouterCoin(
   required LatLng position,
   List<CategorieApi> categories = const [],
   String? categorieSlug,
+  bool positionImposee = false,
   bool tuiles = true,
 }) => Navigator.of(context).push<Coin>(
   MaterialPageRoute(
@@ -32,6 +36,7 @@ Future<Coin?> ajouterCoin(
       positionInitiale: position,
       categories: categories,
       categorieSlug: categorieSlug,
+      positionImposee: positionImposee,
       tuiles: tuiles,
     ),
   ),
@@ -44,6 +49,7 @@ class NouveauCoinPage extends StatefulWidget {
     required this.positionInitiale,
     this.categories = const [],
     this.categorieSlug,
+    this.positionImposee = false,
     this.tuiles = true,
   });
 
@@ -51,6 +57,10 @@ class NouveauCoinPage extends StatefulWidget {
   final LatLng positionInitiale;
   final List<CategorieApi> categories;
   final String? categorieSlug;
+
+  /// Vrai quand l'utilisateur a choisi l'endroit (appui long sur la carte) :
+  /// on ne le déplace pas vers sa position GPS.
+  final bool positionImposee;
   final bool tuiles;
 
   @override
@@ -62,6 +72,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
   final _nom = TextEditingController();
   final _quartier = TextEditingController();
   final _ville = TextEditingController();
+  final _lien = TextEditingController();
 
   ml.MapLibreMapController? _ctrl;
   late LatLng _position;
@@ -72,6 +83,18 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
   bool _carteBouge = false;
   bool _quartierSuggere = false;
   Timer? _debounceGeo;
+  Timer? _debounceLien;
+
+  /// D'où vient la position du pin, tant que l'utilisateur ne l'a pas bougé.
+  _Source _source = _Source.carte;
+  bool _lectureLien = false;
+  String? _erreurLien;
+
+  /// Vrai pendant un déplacement de caméra lancé par l'appli.
+  bool _mouvementAuto = false;
+
+  /// Vrai dès que l'utilisateur a bougé la carte lui-même.
+  bool _carteTouchee = false;
 
   bool get _viaCategories => widget.categories.isNotEmpty;
 
@@ -91,11 +114,32 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
       );
     }
     unawaited(_detecterAdresse());
+    if (!widget.positionImposee && widget.tuiles) {
+      unawaited(_lienDejaCopie());
+      unawaited(_localiserAuto());
+    }
+  }
+
+  /// Il vient de copier un lien Maps ? On le lit sans qu'il ait à le coller.
+  /// Android seulement : sur iOS, lire le presse-papier ouvre une alerte.
+  Future<void> _lienDejaCopie() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      if (!(await Clipboard.hasStrings())) return;
+      final texte = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+      // Seulement un vrai lien de carte, pas des chiffres copiés au hasard.
+      if (!mounted || extraireUrl(texte) == null) return;
+      if (lireLienMaps(texte) == null || _lien.text.isNotEmpty) return;
+      _lien.text = texte.trim();
+      await _lireLien(_lien.text);
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _debounceGeo?.cancel();
+    _debounceLien?.cancel();
+    _lien.dispose();
     _nom.dispose();
     _quartier.dispose();
     _ville.dispose();
@@ -155,11 +199,54 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
     setState(() {
       _position = next;
       _carteBouge = false;
+      _mouvementAuto = false;
     });
     _debounceGeo?.cancel();
     _debounceGeo = Timer(const Duration(milliseconds: 450), () {
       unawaited(_detecterAdresse());
     });
+  }
+
+  void _surCameraBouge() {
+    if (!_carteBouge) setState(() => _carteBouge = true);
+    if (_mouvementAuto) return;
+    _carteTouchee = true;
+    if (_source != _Source.carte) setState(() => _source = _Source.carte);
+  }
+
+  /// Centre la carte sur [cible] et relit l'adresse.
+  Future<void> _viser(LatLng cible, _Source source) async {
+    setState(() {
+      _position = cible;
+      _source = source;
+    });
+    final ctrl = _ctrl;
+    if (ctrl != null) {
+      _mouvementAuto = true;
+      await ctrl.animateCamera(
+        ml.CameraUpdate.newLatLngZoom(
+          ml.LatLng(cible.latitude, cible.longitude),
+          17,
+        ),
+      );
+      // L'idle de la caméra relance la lecture de l'adresse.
+    } else {
+      await _detecterAdresse();
+    }
+  }
+
+  /// À l'ouverture : si on a le GPS, on suppose qu'il est sur place.
+  Future<void> _localiserAuto() async {
+    final moi = await positionActuelle();
+    if (!mounted || moi == null) return;
+    // Il a déjà bougé la carte ou collé un lien : on ne touche à rien.
+    if (_carteTouchee || _source == _Source.lien || _lectureLien) return;
+    // Le contrôleur arrive parfois après le GPS.
+    for (var i = 0; i < 20 && _ctrl == null && mounted; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    if (!mounted || _carteTouchee || _source == _Source.lien) return;
+    await _viser(moi, _Source.gps);
   }
 
   Future<void> _maPosition() async {
@@ -169,17 +256,54 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
       dire(context, 'Localisation indisponible');
       return;
     }
-    setState(() => _position = moi);
-    final ctrl = _ctrl;
-    if (ctrl != null) {
-      await ctrl.animateCamera(
-        ml.CameraUpdate.newLatLngZoom(
-          ml.LatLng(moi.latitude, moi.longitude),
-          16,
-        ),
-      );
+    await _viser(moi, _Source.gps);
+  }
+
+  void _surLienChange(String texte) {
+    _debounceLien?.cancel();
+    if (_erreurLien != null) setState(() => _erreurLien = null);
+    if (texte.trim().isEmpty) return;
+    _debounceLien = Timer(
+      const Duration(milliseconds: 400),
+      () => unawaited(_lireLien(texte)),
+    );
+  }
+
+  Future<void> _collerLien() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final texte = data?.text?.trim() ?? '';
+    if (!mounted) return;
+    if (texte.isEmpty) {
+      dire(context, 'Rien à coller');
+      return;
     }
-    await _detecterAdresse();
+    _lien.text = texte;
+    _debounceLien?.cancel();
+    await _lireLien(texte);
+  }
+
+  Future<void> _lireLien(String texte) async {
+    if (lireLienMaps(texte) == null) {
+      setState(() => _erreurLien = "Ce n'est pas un lien de carte");
+      return;
+    }
+    setState(() {
+      _lectureLien = true;
+      _erreurLien = null;
+    });
+    final lien = await resoudreLienMaps(texte);
+    if (!mounted || _lien.text != texte) return;
+    setState(() => _lectureLien = false);
+    if (lien == null || !lien.aPosition) {
+      setState(
+        () => _erreurLien = 'Pas de position dans ce lien : vise à la main',
+      );
+      return;
+    }
+    final nom = lien.nom;
+    if (nom != null && _nom.text.trim().isEmpty) _nom.text = nom;
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _viser(LatLng(lien.lat!, lien.lng!), _Source.lien);
   }
 
   Future<void> _valider() async {
@@ -349,9 +473,7 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
                     trackCameraPosition: true,
                     onMapCreated: (c) => _ctrl = c,
                     onCameraIdle: _surCameraIdle,
-                    onCameraMoveStarted: (_) {
-                      if (!_carteBouge) setState(() => _carteBouge = true);
-                    },
+                    onCameraMoveStarted: (_) => _surCameraBouge(),
                   )
                 else
                   const ColoredBox(color: Couleurs.nuitClaire),
@@ -387,6 +509,24 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
                     ],
                   ),
                 ),
+                if (_source != _Source.carte)
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Sticker(
+                      texte: _source == _Source.gps
+                          ? 'Tu es sur place'
+                          : 'Lu depuis Maps',
+                      icone: _source == _Source.gps
+                          ? Icons.my_location_rounded
+                          : Icons.link_rounded,
+                      fond: _source == _Source.gps
+                          ? Couleurs.citron
+                          : Couleurs.lavande,
+                      taille: 13,
+                      angle: -4,
+                    ),
+                  ),
                 Positioned(
                   left: 12,
                   right: 12,
@@ -459,8 +599,47 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            TextField(
+                              controller: _lien,
+                              keyboardType: TextInputType.url,
+                              textInputAction: TextInputAction.done,
+                              onChanged: _surLienChange,
+                              onSubmitted: (t) => unawaited(_lireLien(t)),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                hintText: 'Colle un lien Google Maps',
+                                errorText: _erreurLien,
+                                prefixIcon: const Icon(
+                                  Icons.link_rounded,
+                                  size: 20,
+                                ),
+                                suffixIcon: _lectureLien
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(12),
+                                        child: SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Couleurs.bleu,
+                                          ),
+                                        ),
+                                      )
+                                    : IconButton(
+                                        tooltip: 'Coller',
+                                        onPressed: _collerLien,
+                                        icon: const Icon(
+                                          Icons.content_paste_rounded,
+                                          size: 20,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             Text(
-                              'Déplace la carte pour viser le coin, puis remplis le nom.',
+                              _source == _Source.gps
+                                  ? 'Pin posé sur toi. Pas sur place ? Déplace la carte.'
+                                  : 'Sinon, déplace la carte pour viser le coin.',
                               style: outfit(
                                 fontSize: 14,
                                 color: Couleurs.gris,
@@ -628,3 +807,5 @@ class _NouveauCoinPageState extends State<NouveauCoinPage> {
     );
   }
 }
+
+enum _Source { carte, gps, lien }
