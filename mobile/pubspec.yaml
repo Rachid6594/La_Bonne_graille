@@ -33,3 +33,4 @@ flutter:
     - assets/donnees/
     - assets/icones/
     - assets/cartes/
+    - shorebird.yaml
